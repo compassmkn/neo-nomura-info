@@ -84,8 +84,8 @@
     </div>
         <div style="background:#f4f8f2;border-radius:10px;padding:12px;margin-bottom:12px;">
       <p style="margin:0 0 8px;font-weight:bold;">希望時刻から自動で選ぶ</p>
-      <label>行き：出発したい時刻 <input type="time" id="autoGoTime"></label><br>
-      <label>帰り：到着したい時刻 <input type="time" id="autoBackTime"></label><br>
+      <label>行き：出発したい日時 <input type="datetime-local" id="autoGoTime"></label><br>
+      <label>帰り：到着したい日時 <input type="datetime-local" id="autoBackTime"></label><br>
       <button type="button" onclick="autoSelectRoutes()" style="margin-top:8px;padding:10px 18px;background:#4c7a45;color:#fff;border:none;border-radius:8px;cursor:pointer;">交通を自動で入れる</button>
       <p class="note" id="autoMsg"></p>
     </div>
@@ -179,27 +179,42 @@ function autoSelectRoutes() {
   // 行き：希望出発時刻以降で最も早い組み合わせ
   var goTime = document.getElementById('autoGoTime').value;
   if (goTime) {
-    var p = goTime.split(':'), ready = (+p[0]) * 60 + (+p[1]), ok = true, dayOffset = 0;
+    var gp = goTime.split(/[-T:]/), ready = Date.UTC(+gp[0], +gp[1] - 1, +gp[2], +gp[3], +gp[4]) / 60000, ok = true;
     segs.forEach(function (seg) {
-      var cands = candsOf(seg, '行き').filter(function (c) { return c.dep + dayOffset >= ready; })
-        .sort(function (a, b) { return a.dep - b.dep; });
-      if (!cands.length) { ok = false; return; }
-      setSel(seg, '行き', cands[0].label);
-      ready = cands[0].arr + dayOffset;
-      if (ready >= 1440) { dayOffset += 1440; }
+      var best = null;
+      [-3,-2,-1,0,1,2,3].forEach(function (d) {
+        var base = Math.floor(ready / 1440) * 1440 + d * 1440;
+        candsOf(seg, '行き').forEach(function (c) {
+          var depAbs = base + c.dep;
+          if (depAbs >= ready && (!best || depAbs < best.depAbs)) {
+            best = { label: c.label, depAbs: depAbs, arrAbs: base + c.arr };
+          }
+        });
+      });
+      if (!best) { ok = false; return; }
+      setSel(seg, '行き', best.label);
+      ready = best.arrAbs;
     });
     notes.push(ok ? '行きを設定しました' : '行きは条件に合う便が見つかりませんでした');
   }
   // 帰り：希望到着時刻までに着く最も遅い組み合わせ
   var backTime = document.getElementById('autoBackTime').value;
   if (backTime) {
-    var q = backTime.split(':'), deadline = (+q[0]) * 60 + (+q[1]), ok2 = true;
+    var bp = backTime.split(/[-T:]/), deadline = Date.UTC(+bp[0], +bp[1] - 1, +bp[2], +bp[3], +bp[4]) / 60000, ok2 = true;
     segs.forEach(function (seg) {
-      var cands = candsOf(seg, '帰り').filter(function (c) { return (c.arr % 1440) <= deadline && c.arr < 1440 + deadline; })
-        .sort(function (a, b) { return b.dep - a.dep; });
-      if (!cands.length) { ok2 = false; return; }
-      setSel(seg, '帰り', cands[0].label);
-      deadline = cands[0].dep;
+      var best = null;
+      [-3,-2,-1,0,1].forEach(function (d) {
+        var base = Math.floor(deadline / 1440) * 1440 + d * 1440;
+        candsOf(seg, '帰り').forEach(function (c) {
+          var arrAbs = base + c.arr, depAbs = base + c.dep;
+          if (arrAbs <= deadline && (!best || depAbs > best.depAbs)) {
+            best = { label: c.label, depAbs: depAbs, arrAbs: arrAbs };
+          }
+        });
+      });
+      if (!best) { ok2 = false; return; }
+      setSel(seg, '帰り', best.label);
+      deadline = best.depAbs;
     });
     notes.push(ok2 ? '帰りを設定しました' : '帰りは条件に合う便が見つかりませんでした');
   }

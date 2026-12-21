@@ -41,6 +41,11 @@
   #tableTransport td::before { content: attr(data-label) '：'; color: #888; font-size: 12px; font-weight: bold; }
   #tableTransport td:nth-child(2) { font-size: 17px; }
 }
+@media print {
+  button, #tabs, #modeSelect, #eventSelect { display: none !important; }
+  .card { box-shadow: none; border: none; }
+  body { background: #fff; }
+}
 </style>
 </head>
 <body>
@@ -76,6 +81,7 @@
     <div class="msg" id="msgCancel"></div>
   </div>
   <h2 id="eventNameHeader" style="display:none;font-size:22px;margin:8px 0 12px;"></h2>
+  <button id="pdfBtn" style="display:none;margin-bottom:12px;">PDF化する（印刷）</button>
   <div id="tabs" style="display:none;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
     <button data-tab-btn="basic">基本情報</button>
     <button data-tab-btn="participants">参加者</button>
@@ -813,6 +819,7 @@ function selectEvent(id, name) {
   }
   document.getElementById('eventSelect').style.display = 'none';
   document.getElementById('tabs').style.display = 'flex';
+  document.getElementById('pdfBtn').style.display = '';
   document.getElementById('eventNameEdit').value = name || '';
   var hdr = document.getElementById('eventNameHeader');
   hdr.textContent = name || ''; hdr.style.display = name ? '' : 'none';
@@ -836,6 +843,7 @@ function selectEvent(id, name) {
     showTab('participants');
   }
 }
+document.getElementById('pdfBtn').onclick = function () { window.print(); };
 document.getElementById('topTitle').onclick = function () {
   location.href = 'index.html';
 };

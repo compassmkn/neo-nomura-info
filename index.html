@@ -90,6 +90,7 @@
   <div id="tabs" style="display:none;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
     <button data-tab-btn="basic">基本情報</button>
     <button data-tab-btn="participants">参加者</button>
+    <button data-tab-btn="timeline">全体スケジュール</button>
     <button data-tab-btn="lodging">宿泊</button>
     <button data-tab-btn="transport">交通</button>
     <button data-tab-btn="help">お手伝い</button>
@@ -117,7 +118,11 @@
   </div>
 
 
-    <div class="card" data-tab="lodging">
+      <div class="card" data-tab="timeline">
+    <h2>全体スケジュール</h2>
+    <div id="tableTimeline" style="overflow-x:auto;"></div>
+  </div>
+<div class="card" data-tab="lodging">
     <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-lodging">（未設定）</b></p>
     <div data-edit-only="1" style="margin-top:10px;">
       <input type="text" id="managerInput-lodging" placeholder="責任者の名前">
@@ -300,6 +305,112 @@ google.script = {
     return makeRunner(null, null);
   })()
 };
+// 全体スケジュール（全員分タイムライン）
+function renderTimeline() {
+  var el = document.getElementById('tableTimeline');
+  if (!el || !REGISTRATIONS.length) { if (el) el.innerHTML = '<p class="note">データがありません。</p>'; return; }
+  var parseLegs = function (label) {
+    var legs = [], re = /([^\s＋]+(?:\s[^\s＋]+?)?)\s*(\d{1,2}:\d{2})発?\s*→\s*([^\s＋]+?)\s*(翌)?(\d{1,2}:\d{2})着?/g, m;
+    while ((m = re.exec(String(label))) !== null) {
+      var means = m[1].split(' ').slice(0, -1).join(' ') || m[1];
+      legs.push({ means: means, dep: m[2], arrNext: !!m[4], arr: m[5] });
+    }
+    return legs;
+  };
+  var toMin = function (t) { var p = t.split(':'); return (+p[0]) * 60 + (+p[1]); };
+  var events = REGISTRATIONS.map(function () { return []; });
+  var minT = Infinity, maxT = -Infinity;
+  var add = function (i, start, end, label, color) {
+    if (end <= start) end = start + 60;
+    events[i].push({ start: start, end: end, label: label, color: color });
+    if (start < minT) minT = start;
+    if (end > maxT) maxT = end;
+  };
+  REGISTRATIONS.forEach(function (r, i) {
+    var dates = (r.activityDates || '').split(', ').filter(function (d) { return d; });
+    if (!dates.length) return;
+    var dayBase = function (d) { var p = d.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getTime() / 60000; };
+    var first = dates[0], last = dates[dates.length - 1];
+    var year = first.split('-')[0];
+    // 交通
+    var routes = {};
+    try { routes = JSON.parse(r.routes || '{}'); } catch (e) {}
+    ['行き', '帰り'].forEach(function (dir) {
+      var order = ['大阪ー松山', '福山ー松山', '松山ー卯之町', '卯之町ー野村'];
+      if (dir === '帰り') order = order.slice().reverse();
+      var seen = {}, legs = [];
+      order.forEach(function (seg) {
+        var label = routes[seg] && routes[seg][dir];
+        if (!label || label === '利用しない' || seen[label]) return;
+        seen[label] = true;
+        parseLegs(label).forEach(function (l) { legs.push(l); });
+      });
+      var offsets = [], offset = 0, prevArr = null;
+      legs.forEach(function (l) {
+        if (prevArr !== null && toMin(l.dep) < toMin(prevArr)) offset++;
+        offsets.push(offset);
+        offset += l.arrNext ? 1 : 0;
+        prevArr = l.arr;
+      });
+      legs.forEach(function (l, j) {
+        var base = dir === '行き'
+          ? dayBase(first) - (offset - offsets[j]) * 1440
+          : dayBase(last) + offsets[j] * 1440;
+        var start = base + toMin(l.dep);
+        var end = base + (l.arrNext ? 1440 : 0) + toMin(l.arr);
+        add(i, start, end, l.means, '#bbdefb');
+      });
+    });
+    // 宿泊
+    (r.lodgingNights || '').split(', ').filter(function (d) { return d; }).forEach(function (d) {
+      add(i, dayBase(d) + 21 * 60, dayBase(d) + 1440 + 7 * 60, '宿泊' + (r.lodging ? '（' + r.lodging + '）' : ''), '#e1bee7');
+    });
+    // 追加事項（お手伝い・お風呂等）
+    String(r.additions || '').split('\n').forEach(function (line) {
+      var m = line.trim().match(/^(\d{1,2})\/(\d{1,2})\s+(\d{1,2}:\d{2})(?:\s*[-〜~–]\s*(\d{1,2}:\d{2}))?\s+(.+)$/);
+      if (!m) return;
+      var base = dayBase(year + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2));
+      var isBath = m[5].indexOf('お風呂') === 0 || m[5].indexOf('入浴') === 0;
+      add(i, base + toMin(m[3]), base + toMin(m[4] || m[3]) + (m[4] ? 0 : 60), m[5], isBath ? '#b2dfdb' : '#c8e6c9');
+    });
+  });
+  if (!isFinite(minT)) { el.innerHTML = '<p class="note">データがありません。</p>'; return; }
+  var startHour = Math.floor(minT / 60) * 60;
+  var endHour = Math.ceil(maxT / 60) * 60;
+  // セル割り当て（1時間刻み、同じ予定は rowspan で結合）
+  var rows = [];
+  for (var t = startHour; t < endHour; t += 60) rows.push(t);
+  var cellEvent = REGISTRATIONS.map(function (_, i) {
+    return rows.map(function (t) {
+      var ev = null;
+      events[i].forEach(function (e) { if (e.start < t + 60 && e.end > t) ev = e; });
+      return ev;
+    });
+  });
+  var html = '<table style="border-collapse:collapse;font-size:12px;min-width:100%;">' +
+    '<tr><th style="padding:6px;border:1px solid #ddd;background:#4c7a45;color:#fff;">時刻</th>' +
+    REGISTRATIONS.map(function (r) {
+      return '<th style="padding:6px;border:1px solid #ddd;background:#4c7a45;color:#fff;white-space:nowrap;">' + r.name + '</th>';
+    }).join('') + '</tr>';
+  rows.forEach(function (t, ri) {
+    var d = new Date(t * 60000);
+    var label = (d.getHours() === 0 || ri === 0)
+      ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + '時'
+      : d.getHours() + '時';
+    html += '<tr><td style="padding:4px 6px;border:1px solid #ddd;white-space:nowrap;background:#f4f8f2;">' + label + '</td>';
+    REGISTRATIONS.forEach(function (_, i) {
+      var ev = cellEvent[i][ri];
+      if (ev && ri > 0 && cellEvent[i][ri - 1] === ev) return; // rowspan 継続
+      if (!ev) { html += '<td style="border:1px solid #eee;"></td>'; return; }
+      var span = 1;
+      while (ri + span < rows.length && cellEvent[i][ri + span] === ev) span++;
+      html += '<td rowspan="' + span + '" style="border:1px solid #ddd;background:' + ev.color +
+        ';padding:4px;vertical-align:top;">' + ev.label + '</td>';
+    });
+    html += '</tr>';
+  });
+  el.innerHTML = html + '</table>';
+}
 </script>
 <script>
 var CONFIG = null;
@@ -666,6 +777,7 @@ function renderTables() {
       if (EDIT_MODE) row.push('<button data-help-edit="' + i + '">編集</button>');
       return row;
     }));
+  renderTimeline();
   document.querySelectorAll('[data-help-edit]').forEach(function (btn) {
     btn.onclick = function () { editHelpGroup(+btn.getAttribute('data-help-edit')); };
   });

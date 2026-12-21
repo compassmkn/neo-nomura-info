@@ -41,10 +41,15 @@
   #tableTransport td::before { content: attr(data-label) '：'; color: #888; font-size: 12px; font-weight: bold; }
   #tableTransport td:nth-child(2) { font-size: 17px; }
 }
+@page { size: landscape; margin: 10mm; }
 @media print {
   button, #tabs, #modeSelect, #eventSelect { display: none !important; }
-  .card { box-shadow: none; border: none; }
+  .card { box-shadow: none; border: none; padding: 0; }
   body { background: #fff; }
+  .wrap { max-width: none; padding: 0; }
+  table { width: 100% !important; font-size: 11px !important; }
+  td, th { white-space: normal !important; word-break: break-all; min-width: 0 !important; padding: 4px !important; }
+  div { overflow: visible !important; }
 }
 </style>
 </head>

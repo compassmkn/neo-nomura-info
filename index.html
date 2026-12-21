@@ -605,7 +605,7 @@ function renderTables() {
   };
   var meansOf = function (label, leg) {
     var parts = label.split('＋');
-    var part = parts.filter(function (p) { return p.indexOf(leg.from) >= 0; })[0] || label;
+    var part = parts.filter(function (p) { return p.indexOf(leg.from + ' ' + leg.dep) >= 0 || p.indexOf(leg.from + leg.dep) >= 0; })[0] || label;
     var idx = part.indexOf(leg.from);
     var means = idx > 0 ? part.slice(0, idx).trim() : '';
     var flight = (means + ' ' + label).match(/(ANA|JAL|JTA|RAC|SKY|Peach|IBEX|FDA|SFJ|ADO|ORC|SNJ|NH|JL|MM|BC|HD|NU|OC|7G|6J|FW)\s?\d{1,4}/);

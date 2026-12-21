@@ -604,12 +604,14 @@ function renderTables() {
     return legs;
   };
   var meansOf = function (label, leg) {
-    var idx = label.indexOf(leg.from);
-    var means = idx > 0 ? label.slice(0, idx).trim() : '';
+    var parts = label.split('＋');
+    var part = parts.filter(function (p) { return p.indexOf(leg.from) >= 0; })[0] || label;
+    var idx = part.indexOf(leg.from);
+    var means = idx > 0 ? part.slice(0, idx).trim() : '';
     var flight = (means + ' ' + label).match(/(ANA|JAL|JTA|RAC|SKY|Peach|IBEX|FDA|SFJ|ADO|ORC|SNJ|NH|JL|MM|BC|HD|NU|OC|7G|6J|FW)\s?\d{1,4}/);
     if (flight) return '✈️' + flight[0].replace(/\s/, '');
     if (means.indexOf('バス') >= 0) return '🚌' + means;
-    if (means.indexOf('特急') >= 0 || means.indexOf('JR') >= 0) return '🚃' + means;
+    if (means.indexOf('特急') >= 0 || means.indexOf('JR') >= 0 || means.indexOf('普通') >= 0) return '🚃' + means;
     if (means.indexOf('フェリー') >= 0) return '🚢' + means;
     return means || label;
   };

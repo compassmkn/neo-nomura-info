@@ -380,7 +380,7 @@ document.getElementById('submitBtn').onclick = function () {
   btn.disabled = true;
   google.script.run
     .withSuccessHandler(function (res) {
-      showMsg('登録が完了しました。スケジュールはこちらから確認できます: ' + location.origin + location.pathname.replace(/[^/]*$/, '') + 'schedule.html?id=' + res.id, true);
+      showMsg('登録が完了しました。', true);
       btn.disabled = false;
     })
     .withFailureHandler(function (e) {

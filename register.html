@@ -82,6 +82,13 @@
         <input type="checkbox" id="optNoLimitedUno"> 松山ー卯之町間でJR特急を使わない
       </label>
     </div>
+        <div style="background:#f4f8f2;border-radius:10px;padding:12px;margin-bottom:12px;">
+      <p style="margin:0 0 8px;font-weight:bold;">希望時刻から自動で選ぶ</p>
+      <label>行き：出発したい時刻 <input type="time" id="autoGoTime"></label><br>
+      <label>帰り：到着したい時刻 <input type="time" id="autoBackTime"></label><br>
+      <button type="button" onclick="autoSelectRoutes()" style="margin-top:8px;padding:10px 18px;background:#4c7a45;color:#fff;border:none;border-radius:8px;cursor:pointer;">交通を自動で入れる</button>
+      <p class="note" id="autoMsg"></p>
+    </div>
     <div id="routes"></div>
     <div id="freeRouteWrap" style="display:none;">
       <p class="note">行き・帰りのルートを自由に入力してください（手段・時刻など）。</p>
@@ -133,6 +140,71 @@ google.script = {
     return makeRunner(null, null);
   })()
 };
+// 希望時刻から交通を自動選択
+function candTimes(label) {
+  var re = /(\d{1,2}:\d{2})発?\s*→\s*[^\s＋]+?\s*(翌)?(\d{1,2}:\d{2})着?/g, m, legs = [];
+  while ((m = re.exec(label)) !== null) legs.push({ dep: m[1], arrNext: !!m[2], arr: m[3] });
+  if (!legs.length) return null;
+  var toMin = function (t) { var p = t.split(':'); return (+p[0]) * 60 + (+p[1]); };
+  var dep = toMin(legs[0].dep), arr = toMin(legs[legs.length - 1].arr), offset = 0, prev = null;
+  legs.forEach(function (l) {
+    if (prev !== null && toMin(l.dep) < prev) offset += 1440;
+    offset += l.arrNext ? 1440 : 0;
+    prev = toMin(l.arr);
+  });
+  return { dep: dep, arr: arr + offset };
+}
+function autoSelectRoutes() {
+  var uni = document.getElementById('university').value;
+  var msg = document.getElementById('autoMsg');
+  if (uni === 'そのほか' || !CONFIG) { msg.textContent = '大学を選んでください。'; return; }
+  var segs = CONFIG.segments[uni] || [];
+  var candsOf = function (seg, dir) {
+    var key = segmentKey(seg);
+    var cands = (((CONFIG.routeCandidates[uni] || {})[key] || {})[dir]) || [];
+    if (key === '福山ー松山' && document.getElementById('optNoLimitedImabari').checked) {
+      cands = cands.filter(function (c) { return c.indexOf('特急') === -1; });
+    }
+    if (key === '松山ー卯之町' && document.getElementById('optNoLimitedUno').checked) {
+      cands = cands.filter(function (c) { return c.indexOf('特急 宇和海') === -1; });
+    }
+    return cands.map(function (c) { var t = candTimes(c); return t ? { label: c, dep: t.dep, arr: t.arr } : null; })
+      .filter(function (c) { return c; });
+  };
+  var setSel = function (seg, dir, label) {
+    var sel = document.querySelector('#routes select[data-segment="' + segmentKey(seg) + '"][data-direction="' + dir + '"]');
+    if (sel) { sel.value = label; sel.onchange && sel.onchange(); }
+  };
+  var notes = [];
+  // 行き：希望出発時刻以降で最も早い組み合わせ
+  var goTime = document.getElementById('autoGoTime').value;
+  if (goTime) {
+    var p = goTime.split(':'), ready = (+p[0]) * 60 + (+p[1]), ok = true, dayOffset = 0;
+    segs.forEach(function (seg) {
+      var cands = candsOf(seg, '行き').filter(function (c) { return c.dep + dayOffset >= ready; })
+        .sort(function (a, b) { return a.dep - b.dep; });
+      if (!cands.length) { ok = false; return; }
+      setSel(seg, '行き', cands[0].label);
+      ready = cands[0].arr + dayOffset;
+      if (ready >= 1440) { dayOffset += 1440; }
+    });
+    notes.push(ok ? '行きを設定しました' : '行きは条件に合う便が見つかりませんでした');
+  }
+  // 帰り：希望到着時刻までに着く最も遅い組み合わせ
+  var backTime = document.getElementById('autoBackTime').value;
+  if (backTime) {
+    var q = backTime.split(':'), deadline = (+q[0]) * 60 + (+q[1]), ok2 = true;
+    segs.slice().reverse().forEach(function (seg) {
+      var cands = candsOf(seg, '帰り').filter(function (c) { return (c.arr % 1440) <= deadline && c.arr < 1440 + deadline; })
+        .sort(function (a, b) { return b.dep - a.dep; });
+      if (!cands.length) { ok2 = false; return; }
+      setSel(seg, '帰り', cands[0].label);
+      deadline = cands[0].dep;
+    });
+    notes.push(ok2 ? '帰りを設定しました' : '帰りは条件に合う便が見つかりませんでした');
+  }
+  msg.textContent = notes.join('。') + (notes.length ? '。内容を確認してください。' : '希望時刻を入力してください。');
+}
 </script>
 <script>
 var CONFIG = null;

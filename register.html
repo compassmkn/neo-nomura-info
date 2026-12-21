@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; margin: 0; background: #f5f7f4; color: #222; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  label.title { display: block; font-weight: bold; margin-bottom: 8px; }
+  input[type=text], select, textarea { width: 100%; padding: 10px; font-size: 16px;
+    border: 1px solid #bbb; border-radius: 8px; box-sizing: border-box; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid #7a9b76; border-radius: 999px; padding: 8px 14px; cursor: pointer;
+          background: #fff; user-select: none; }
+  .chip.on { background: #4c7a45; color: #fff; }
+  .seg { border-top: 1px solid #eee; padding: 12px 0; }
+  .seg:first-of-type { border-top: none; }
+  .seg h3 { margin: 0 0 8px; font-size: 15px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .row span { width: 64px; flex: none; font-size: 14px; }
+  button.submit { width: 100%; padding: 14px; font-size: 17px; font-weight: bold; color: #fff;
+    background: #4c7a45; border: none; border-radius: 10px; cursor: pointer; }
+  button.submit:disabled { background: #aaa; }
+  .msg { margin-top: 12px; padding: 12px; border-radius: 8px; display: none; }
+  .msg.ok { background: #e3f2e0; display: block; }
+  .msg.err { background: #fbe3e3; display: block; }
+  .note { font-size: 13px; color: #666; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NEOのむら 野村訪問info</h1>
+
+  <div class="card">
+    <label class="title" for="name">名前</label>
+    <input type="text" id="name" placeholder="例：山田 太郎">
+  </div>
+
+  <div class="card">
+  </div>
+
+  <div class="card">
+    <label class="title" for="university">所属大学</label>
+    <select id="university"></select>
+    <div id="otherUniWrap" style="display:none; margin-top:10px;">
+      <input type="text" id="otherUniversity" placeholder="大学名を入力">
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="title" for="gender">性別</label>
+    <select id="gender"></select>
+  </div>
+
+  <div class="card">
+    <label class="title" for="grade">学年</label>
+    <select id="grade"></select>
+  </div>
+
+  <div class="card">
+    <label class="title">活動参加日（複数選択可）</label>
+    <div class="chips" id="activityDates"></div>
+    <p class="note" id="activityNote"></p>
+  </div>
+
+  <div class="card">
+    <label class="title">宿泊（泊まる夜を選択・複数選択可）</label>
+    <p class="note">例：「1/29→1/30」は1月29日に泊まって30日に出る1泊です。</p>
+    <div class="chips" id="lodgingDates"></div>
+    <p class="note" id="lodgingNote"></p>
+  </div>
+
+  <div class="card">
+    <label class="title">交通ルート</label>
+    <div id="routeOptions" style="margin-bottom:8px;">
+      <label id="optNoLimitedImabariWrap" style="display:none; margin-right:16px;">
+        <input type="checkbox" id="optNoLimitedImabari"> 今治ー松山間で特急を使わない
+      </label>
+      <label>
+        <input type="checkbox" id="optNoLimitedUno"> 松山ー卯之町間でJR特急を使わない
+      </label>
+    </div>
+    <div id="routes"></div>
+    <div id="freeRouteWrap" style="display:none;">
+      <p class="note">行き・帰りのルートを自由に入力してください（手段・時刻など）。</p>
+      <textarea id="freeRoute" rows="4" placeholder="例：行き ○○駅 8:00発 → 野村 15:00着（バス）／ 帰り 野村 16:00発 → ○○駅 22:00着"></textarea>
+    </div>
+  </div>
+
+  <button class="submit" id="submitBtn">登録する</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<div id="noticeModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10;">
+  <div style="background:#fff;max-width:560px;margin:8vh auto;padding:20px;border-radius:12px;max-height:80vh;overflow:auto;">
+    <h2 style="margin-top:0;font-size:17px;">交通についての確認</h2>
+    <div id="noticeBody"></div>
+    <p>上記の内容を了承した上で登録しますか？</p>
+    <button class="submit" id="noticeOk">了承して登録する</button>
+    <button id="noticeCancel" style="width:100%;padding:12px;margin-top:8px;background:#eee;border:none;border-radius:10px;cursor:pointer;">戻って修正する</button>
+  </div>
+</div>
+
+<script>
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbyT56OPO5CQke_SPWvzqyVFbcbEodVqaUahc1QkmSvhzyZnT4TzR3SMnHwGuAOXeY-X5Q/exec';
+window.google = window.google || {};
+google.script = {
+  url: { getLocation: function (cb) {
+    var params = {};
+    new URLSearchParams(location.search).forEach(function (v, k) { params[k] = v; });
+    cb({ parameter: params });
+  } },
+  run: (function () {
+    function makeRunner(onSuccess, onFailure) {
+      return new Proxy({}, { get: function (target, prop) {
+        if (prop === 'withSuccessHandler') return function (fn) { return makeRunner(fn, onFailure); };
+        if (prop === 'withFailureHandler') return function (fn) { return makeRunner(onSuccess, fn); };
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ fn: prop, args: args }) })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              if (data.ok) { if (onSuccess) onSuccess(data.result); }
+              else if (onFailure) onFailure(new Error(data.error));
+            })
+            .catch(function (e) { if (onFailure) onFailure(e); });
+        };
+      } });
+    }
+    return makeRunner(null, null);
+  })()
+};
+</script>
+<script>
+var CONFIG = null;
+var selected = { activity: {}, lodging: {} };
+
+function fmtDate(d) {
+  var p = d.split('-');
+  var date = new Date(+p[0], +p[1] - 1, +p[2]);
+  var w = '日月火水木金土'[date.getDay()];
+  return (+p[1]) + '/' + (+p[2]) + '（' + w + '）';
+}
+
+function fmtNight(d) {
+  // 宿泊は「泊まる日→翌日」の範囲で表示する
+  var p = d.split('-');
+  var start = new Date(+p[0], +p[1] - 1, +p[2]);
+  var next = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  var w = '日月火水木金土';
+  return (+p[1]) + '/' + (+p[2]) + '（' + w[start.getDay()] + '）→' +
+    (next.getMonth() + 1) + '/' + next.getDate() + '（' + w[next.getDay()] + '）泊';
+}
+
+function renderChips(elId, dates, store, noteId, isNight) {
+  var el = document.getElementById(elId);
+  el.innerHTML = '';
+  document.getElementById(noteId).textContent =
+    dates.length ? '' : '候補日がまだ設定されていません。管理者に確認してください。';
+  dates.forEach(function (d) {
+    var chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.textContent = isNight ? fmtNight(d) : fmtDate(d);
+    chip.onclick = function () {
+      if (store[d]) { delete store[d]; chip.classList.remove('on'); }
+      else { store[d] = true; chip.classList.add('on'); }
+    };
+    el.appendChild(chip);
+  });
+}
+
+function segmentKey(seg) { return seg[0] + 'ー' + seg[1]; }
+
+function renderRoutes() {
+  var uni = document.getElementById('university').value;
+  document.getElementById('optNoLimitedImabariWrap').style.display =
+    uni === '福山市立大学' ? 'inline' : 'none';
+  var prev = {};
+  document.querySelectorAll('#routes select').forEach(function (sel) {
+    prev[sel.dataset.segment + ':' + sel.dataset.direction] = sel.value;
+  });
+  var wrap = document.getElementById('routes');
+  wrap.innerHTML = '';
+  document.getElementById('freeRouteWrap').style.display = uni === 'そのほか' ? 'block' : 'none';
+  if (uni === 'そのほか') return;
+  var segs = CONFIG.segments[uni] || [];
+  // 移動の順番どおりに表示する：行き（出発地→野村）、次に帰り（野村→出発地）
+  var ordered = segs.map(function (seg) { return { seg: seg, dir: '行き', from: seg[0], to: seg[1] }; })
+    .concat(segs.slice().reverse().map(function (seg) {
+      return { seg: seg, dir: '帰り', from: seg[1], to: seg[0] };
+    }));
+  var currentDir = '';
+  ordered.forEach(function (item) {
+    if (item.dir !== currentDir) {
+      currentDir = item.dir;
+      var h = document.createElement('h3');
+      h.textContent = currentDir === '行き' ? '行き（野村へ）' : '帰り（野村から）';
+      h.style.cssText = 'margin:16px 0 4px;font-size:16px;color:#4c7a45;';
+      wrap.appendChild(h);
+    }
+    var key = segmentKey(item.seg);
+    var cands = (((CONFIG.routeCandidates[uni] || {})[key] || {})[item.dir]) || [];
+    // 特急を使わないチェックが入っていたら、JR特急を含む候補を除く
+    if (key === '福山ー松山' && document.getElementById('optNoLimitedImabari').checked) {
+      cands = cands.filter(function (c) { return c.indexOf('特急') === -1; });
+    }
+    if (key === '松山ー卯之町' && document.getElementById('optNoLimitedUno').checked) {
+      cands = cands.filter(function (c) { return c.indexOf('特急 宇和海') === -1; });
+    }
+    var div = document.createElement('div');
+    div.className = 'seg';
+    div.innerHTML = '<h3>' + item.from + ' → ' + item.to + '</h3>';
+    var sel = document.createElement('select');
+    sel.dataset.segment = key;
+    sel.dataset.direction = item.dir;
+    sel.innerHTML = '<option value="">選択してください</option>' +
+      '<option value="利用しない">利用しない</option>' +
+      cands.map(function (c) { return '<option>' + c + '</option>'; }).join('') +
+      '<option value="__free__">その他（自由入力）</option>';
+    var free = document.createElement('input');
+    free.type = 'text';
+    free.placeholder = 'ルートを入力';
+    free.style.display = 'none';
+    free.dataset.freeFor = key + ':' + item.dir;
+    sel.onchange = function () { free.style.display = sel.value === '__free__' ? 'block' : 'none'; };
+    div.appendChild(sel);
+    div.appendChild(free);
+    wrap.appendChild(div);
+    var pv = prev[key + ':' + item.dir];
+    if (pv && Array.prototype.some.call(sel.options, function (o) { return o.value === pv; })) {
+      sel.value = pv;
+    }
+  });
+}
+
+function showMsg(text, ok) {
+  var m = document.getElementById('msg');
+  m.textContent = text;
+  m.className = 'msg ' + (ok ? 'ok' : 'err');
+  m.scrollIntoView({ behavior: 'smooth' });
+}
+
+document.getElementById('submitBtn').onclick = function () {
+  var uni = document.getElementById('university').value;
+  var routes = {};
+  document.querySelectorAll('#routes select').forEach(function (sel) {
+    var v = sel.value;
+    if (v === '__free__') {
+      v = document.querySelector('[data-free-for="' + sel.dataset.segment + ':' + sel.dataset.direction + '"]').value.trim();
+    }
+    routes[sel.dataset.segment] = routes[sel.dataset.segment] || {};
+    routes[sel.dataset.segment][sel.dataset.direction] = v;
+  });
+  var data = {
+    name: document.getElementById('name').value,
+    gender: document.getElementById('gender').value,
+    university: uni,
+    otherUniversity: document.getElementById('otherUniversity').value,
+    grade: document.getElementById('grade').value,
+    activityDates: Object.keys(selected.activity),
+    lodgingDates: Object.keys(selected.lodging),
+    routes: routes,
+    freeRoute: document.getElementById('freeRoute').value,
+    eventId: window.EVENT_ID || ''
+  };
+  if (!data.name.trim()) return showMsg('名前を入力してください', false);
+  if (uni === 'そのほか' && !data.otherUniversity.trim()) return showMsg('大学名を入力してください', false);
+  if (!data.activityDates.length) return showMsg('活動参加日を1日以上選択してください', false);
+  if (uni !== 'そのほか') {
+    for (var seg in routes) for (var dir in routes[seg]) {
+      if (!routes[seg][dir]) return showMsg('交通ルート（' + seg + '・' + dir + '）を選択してください', false);
+    }
+  }
+  // 選択した交通に応じた注意事項を出し、了承を得てから登録する
+  var notices = [];
+  var unoRoutes = routes['松山ー卯之町'] || {};
+  var unoValues = [unoRoutes['行き'] || '', unoRoutes['帰り'] || ''];
+  if (unoValues.some(function (v) { return v.indexOf('宇和島バス') !== -1; })) {
+    notices.push('松山ー卯之町間バス利用の場合：回数券利用を前提としています。松山発の場合は下車後、卯之町発の場合は乗車前に購入してください。通常料金で利用する場合、片道385円は自己負担となります。');
+  }
+  if (unoValues.some(function (v) { return v.indexOf('特急 宇和海') !== -1; })) {
+    notices.push('松山ー卯之町間特急利用の場合：JR四国のスマートえきちゃんアプリをダウンロードの上、スマえきSきっぷを利用してください。(2550円) 自己負担は1235円となります。通常のきっぷの場合、自己負担額が大きくなります。');
+  }
+  var fukuRoutes = routes['福山ー松山'] || {};
+  if ([fukuRoutes['行き'] || '', fukuRoutes['帰り'] || ''].some(function (v) { return v.indexOf('特急') !== -1; })) {
+    notices.push('松山ー今治間特急利用の場合：JR四国のスマートえきちゃんアプリをダウンロードの上、スマえきSきっぷを利用してください。(1650円) 自己負担は570円となります。通常のきっぷの場合、自己負担額が大きくなります。');
+  }
+  var btn = this;
+  var doSubmit = function () {
+  btn.disabled = true;
+  google.script.run
+    .withSuccessHandler(function (res) {
+      showMsg('登録が完了しました。スケジュールはこちらから確認できます: ' + location.origin + location.pathname.replace(/[^/]*$/, '') + 'schedule.html?id=' + res.id, true);
+      btn.disabled = false;
+    })
+    .withFailureHandler(function (e) {
+      showMsg('登録に失敗しました: ' + e.message, false);
+      btn.disabled = false;
+    })
+    .submitRegistration(data);
+  };
+  if (notices.length) {
+    document.getElementById('noticeBody').innerHTML =
+      notices.map(function (n) { return '<p style="background:#fff8e1;padding:12px;border-radius:8px;">' + n + '</p>'; }).join('');
+    document.getElementById('noticeModal').style.display = 'block';
+    document.getElementById('noticeOk').onclick = function () {
+      document.getElementById('noticeModal').style.display = 'none';
+      doSubmit();
+    };
+    document.getElementById('noticeCancel').onclick = function () {
+      document.getElementById('noticeModal').style.display = 'none';
+    };
+  } else {
+    doSubmit();
+  }
+};
+
+function initForm(config) {
+  CONFIG = config;
+  var uniSel = document.getElementById('university');
+  uniSel.innerHTML = config.universities.map(function (u) { return '<option>' + u + '</option>'; }).join('');
+  uniSel.onchange = function () {
+    document.getElementById('otherUniWrap').style.display = uniSel.value === 'そのほか' ? 'block' : 'none';
+    renderRoutes();
+  };
+  document.getElementById('gender').innerHTML =
+    config.genders.map(function (g) { return '<option>' + g + '</option>'; }).join('');
+  document.getElementById('grade').innerHTML =
+    config.grades.map(function (g) { return '<option>' + g + '</option>'; }).join('');
+  document.getElementById('optNoLimitedImabari').onchange = renderRoutes;
+  document.getElementById('optNoLimitedUno').onchange = renderRoutes;
+  renderChips('activityDates', config.activityDates, selected.activity, 'activityNote');
+  renderChips('lodgingDates', config.lodgingDates, selected.lodging, 'lodgingNote', true);
+  renderRoutes();
+}
+google.script.url.getLocation(function (loc) {
+  window.EVENT_ID = (loc.parameter && loc.parameter.event) || '';
+  google.script.run.withSuccessHandler(function (config) { initForm(config); })
+    .getFormConfig(window.EVENT_ID);
+});
+</script>
+</body>
+</html>

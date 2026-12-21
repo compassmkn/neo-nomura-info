@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; margin: 0; background: #f5f7f4; color: #222; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  h2 { font-size: 16px; margin-top: 0; }
+  .cal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .cal-head button { padding: 6px 12px; border: 1px solid #bbb; background: #fff;
+    border-radius: 8px; cursor: pointer; }
+  table.cal { border-collapse: collapse; width: 100%; }
+  table.cal th, table.cal td { text-align: center; padding: 4px; }
+  table.cal td.day { cursor: pointer; border-radius: 8px; }
+  table.cal td.day:hover { background: #eef3ec; }
+  table.cal td.on { background: #4c7a45; color: #fff; font-weight: bold; }
+  table.cal td.sun { color: #c0392b; } table.cal td.sat { color: #2471a3; }
+  table.cal td.on.sun, table.cal td.on.sat { color: #fff; }
+  select, textarea { width: 100%; padding: 10px; font-size: 15px; border: 1px solid #bbb;
+    border-radius: 8px; box-sizing: border-box; margin-bottom: 10px; }
+  button.save { padding: 10px 20px; font-size: 15px; font-weight: bold; color: #fff;
+    background: #4c7a45; border: none; border-radius: 8px; cursor: pointer; }
+  .note { font-size: 13px; color: #666; }
+  .msg { margin-top: 10px; font-size: 14px; }
+#tableTransport table { border-collapse: collapse; width: 100%; font-size: 15px; }
+#tableTransport th { background: #4c7a45; color: #fff; padding: 10px 8px; text-align: left; white-space: nowrap; }
+#tableTransport table { width: max-content; min-width: 100%; }
+#tableTransport td { padding: 9px 8px; border-bottom: 1px solid #e3e3e3; white-space: nowrap !important; }
+#tableTransport tr:nth-child(even) td { background: #f4f8f2; }
+#tableTransport td:nth-child(2) { font-weight: bold; min-width: 150px; }
+#tableTransport td:nth-child(4) { font-weight: bold; color: #33691e; min-width: 280px; }
+@media (max-width: 700px) {
+  #tableTransport table, #tableTransport tr, #tableTransport td { display: block; width: 100%; }
+  #tableTransport th { display: none; }
+  #tableTransport tr { border: 2px solid #dcedc8; border-radius: 12px; margin: 10px 0; padding: 6px 10px; background: #fff; }
+  #tableTransport td { border-bottom: none; padding: 4px 2px; white-space: normal; }
+  #tableTransport td:empty { display: none; }
+  #tableTransport td::before { content: attr(data-label) '：'; color: #888; font-size: 12px; font-weight: bold; }
+  #tableTransport td:nth-child(2) { font-size: 17px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="topTitle" style="cursor:pointer;" title="トップに戻る">NEOのむら 野村訪問info</h1>
+  <div id="modeSelect" class="card">
+    <h2 style="margin:0 0 8px;">参加者むけ</h2>
+    <button id="modeRegister" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベント参加を登録する</button>
+    <button id="modeCancel" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベント参加をキャンセルする</button>
+    <button id="modeView" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベントの情報を確認する</button>
+    <h2 style="margin:16px 0 8px;">管理者むけ</h2>
+    <button id="modeEdit" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベントの情報を編集する</button>
+    <div id="passArea" style="display:none;margin-top:12px;">
+      <label>パスワード</label>
+      <input type="password" id="passInput">
+      <button id="passSubmit">編集画面へ</button>
+      <div class="msg" id="msgPass"></div>
+    </div>
+  </div>
+  <div id="eventSelect" class="card" style="display:none;">
+    <h2>イベントを選択</h2>
+    <div id="eventList"></div>
+    <div id="eventCreate" style="display:none;margin-top:16px;">
+      <label>新しいイベント名</label><input type="text" id="newEventName">
+      <button class="save" id="createEvent">イベントを作成</button>
+      <div class="msg" id="msgEvent"></div>
+    </div>
+  </div>
+  <div id="cancelArea" class="card" style="display:none;">
+    <h2>参加のキャンセル</h2>
+    <label>名前</label><select id="cancelSelect"></select>
+    <button class="save" id="cancelSubmit" style="background:#c62828;">キャンセルする</button>
+    <div class="msg" id="msgCancel"></div>
+  </div>
+  <h2 id="eventNameHeader" style="display:none;font-size:22px;margin:8px 0 12px;"></h2>
+  <div id="tabs" style="display:none;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+    <button data-tab-btn="basic">基本情報</button>
+    <button data-tab-btn="participants">参加者</button>
+    <button data-tab-btn="lodging">宿泊</button>
+    <button data-tab-btn="transport">交通</button>
+    <button data-tab-btn="help">お手伝い</button>
+    <button data-tab-btn="bath">お風呂</button>
+    <button data-tab-btn="schedule">個別スケジュール</button>
+    <button data-tab-btn="edit">登録情報修正</button>
+  </div>
+
+  <div class="card" data-tab="basic">
+    <h2>活動参加日の候補</h2>
+    <p class="note">カレンダーで日付をクリックして選択／解除し、保存してください。</p>
+    <div id="calActivity"></div>
+    <p class="note" id="selActivity"></p>
+    <button class="save" onclick="saveDatesUI('活動')">活動日を保存</button>
+    <div class="msg" id="msgActivity"></div>
+  </div>
+
+  <div class="card" data-tab="basic">
+    <h2>宿泊日の候補（泊まる日）</h2>
+    <p class="note">泊まる日をカレンダーで選択してください。利用者画面では「1/29→1/30泊」のように翌日までの範囲で表示されます。例：1/29と1/30を選ぶと「1/29→1/30泊」「1/30→1/31泊」の2候補になります。</p>
+    <div id="calLodging"></div>
+    <p class="note" id="selLodging"></p>
+    <button class="save" onclick="saveDatesUI('宿泊')">宿泊日を保存</button>
+    <div class="msg" id="msgLodging"></div>
+  </div>
+
+
+    <div class="card" data-tab="lodging">
+    <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-lodging">（未設定）</b></p>
+    <div data-edit-only="1" style="margin-top:10px;">
+      <input type="text" id="managerInput-lodging" placeholder="責任者の名前">
+      <button class="save" data-manager-save="lodging">責任者を設定</button>
+    </div>
+  </div>
+<div class="card" data-tab="lodging" data-edit-only="1">
+    <h2>宿泊先の割り振り</h2>
+    <p class="note">宿泊先と定員を入力してください。追加・変更したら保存してください。</p>
+    <div id="facilityForms"></div>
+    <button id="addFacility">宿泊先を追加</button>
+    <button id="saveFacilities">宿泊先を保存</button>
+    <p class="note">男女が同じ部屋にならないよう、宿泊する登録者全員を自動で割り振ります。</p>
+    <button id="autoAssign">自動で割り振る</button>
+    <div id="lodgingResult"></div>
+    <h3>手動修正</h3>
+    <div id="lodgingList"></div>
+  </div>
+
+  <div class="card" data-tab="participants">
+    <h2>参加者表</h2>
+    <button class="exportBtn">スプレッドシートに出力（共有用）</button><div class="msg exportMsg"></div>
+    <div id="tableParticipants" style="overflow-x:auto;"></div>
+  </div>
+  <div class="card" data-tab="lodging">
+    <h2>宿泊表</h2>
+    <button class="exportBtn">スプレッドシートに出力（共有用）</button><div class="msg exportMsg"></div>
+    <div id="tableLodging" style="overflow-x:auto;"></div>
+  </div>
+    <div class="card" data-tab="transport">
+    <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-transport">（未設定）</b></p>
+    <div data-edit-only="1" style="margin-top:10px;">
+      <input type="text" id="managerInput-transport" placeholder="責任者の名前">
+      <button class="save" data-manager-save="transport">責任者を設定</button>
+    </div>
+  </div>
+<div class="card" data-tab="transport">
+    <h2>交通表</h2>
+    <button class="exportBtn">スプレッドシートに出力（共有用）</button><div class="msg exportMsg"></div>
+    <div id="tableTransport" style="overflow-x:auto;"></div>
+  </div>
+    <div class="card" data-tab="help">
+    <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-help">（未設定）</b></p>
+    <div data-edit-only="1" style="margin-top:10px;">
+      <input type="text" id="managerInput-help" placeholder="責任者の名前">
+      <button class="save" data-manager-save="help">責任者を設定</button>
+    </div>
+  </div>
+<div class="card" data-tab="help" data-edit-only="1">
+    <h2>お手伝いの登録</h2>
+    <label>日付</label><select id="helpDate"></select>
+    <label>開始時間</label><input id="helpStart" type="time">
+    <label>終了時間</label><input id="helpEnd" type="time">
+    <label>参加者</label><div id="helpParticipants"></div>
+    <label>内容</label><input id="helpContent" type="text" placeholder="例：桂川渓谷のがれき撤去">
+    <label>持ち物</label><input id="helpItems" type="text" placeholder="例：軍手、長靴、タオル">
+    <button class="save" id="addHelp">お手伝いを登録</button>
+    <div class="msg" id="msgHelp"></div>
+  </div>
+  <div class="card" data-tab="help">
+    <h2>お手伝いスケジュール</h2>
+    <button class="exportBtn">スプレッドシートに出力（共有用）</button><div class="msg exportMsg"></div>
+    <div id="tableHelp" style="overflow-x:auto;"></div>
+  </div>
+    <div class="card" data-tab="bath">
+    <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-bath">（未設定）</b></p>
+    <div data-edit-only="1" style="margin-top:10px;">
+      <input type="text" id="managerInput-bath" placeholder="責任者の名前">
+      <button class="save" data-manager-save="bath">責任者を設定</button>
+    </div>
+  </div>
+<div class="card" data-tab="bath" data-edit-only="1">
+    <h2>お風呂の登録</h2>
+    <label>日付</label><select id="bathDate"></select>
+    <label>開始時間</label><input id="bathStart" type="time">
+    <label>終了時間</label><input id="bathEnd" type="time">
+    <label>参加者</label><div id="bathParticipants"></div>
+    <label>内容（場所など）</label><input id="bathContent" type="text" placeholder="例：ときわのお風呂">
+    <button class="save" id="addBath">お風呂を登録</button>
+    <div class="msg" id="msgBath"></div>
+  </div>
+  <div class="card" data-tab="bath">
+    <h2>お風呂スケジュール</h2>
+    <button class="exportBtn">スプレッドシートに出力（共有用）</button><div class="msg exportMsg"></div>
+    <div id="tableBath" style="overflow-x:auto;"></div>
+  </div>
+  <div class="card" data-tab="schedule">
+    <h2>個別スケジュール</h2>
+    <p class="note">登録者を選ぶと交通スケジュールが表示されます。お風呂・お手伝いなどの追加事項を書き足して保存できます。</p>
+    <select id="regSelect"></select>
+    <div id="regSchedule"></div>
+    <div data-edit-only="1">
+    <label>スケジュール追加事項（1行に1つ。例：1/30 9:00-15:00 お手伝い）</label>
+    <textarea id="regAdditions" rows="5"></textarea>
+    <button class="save" onclick="saveAdditionsUI()">追加事項を保存</button>
+    <div class="msg" id="msgSchedule"></div>
+    </div>
+  </div>
+  <div class="card" data-tab="edit">
+    <h2>登録情報修正</h2>
+    <select id="editRegSelect"></select>
+    <button id="deleteReg" style="background:#b03a3a;color:#fff;">この参加者を削除</button>
+    <label>名前</label><input id="editName" type="text">
+    <label>性別</label>
+    <select id="editGender">
+      <option>男性</option><option>女性</option><option>その他</option><option>回答しない</option>
+    </select>
+    <label>所属大学</label>
+    <select id="editUniversity">
+      <option>大阪大学</option><option>愛媛大学</option><option>福山市立大学</option><option>そのほか</option>
+    </select>
+    <label>大学名（そのほかの場合）</label><input id="editUniversityOther" type="text">
+    <label>学年</label>
+    <select id="editGrade">
+      <option>B1</option><option>B2</option><option>B3</option><option>B4</option><option>M1</option><option>M2</option>
+    </select>
+    <label>活動参加日</label><div id="editActivity"></div>
+    <label>宿泊日</label><div id="editLodging"></div>
+    <label>交通ルート</label><div id="editRoutes"></div>
+    <label>交通ルート（自由入力・そのほか）</label><textarea id="editFreeRoute" rows="2"></textarea>
+    <button class="save" id="saveEdit">修正を保存</button>
+    <div class="msg" id="msgReg"></div>
+  </div>
+
+  <div class="card" data-tab="basic">
+    <h2>このイベントの登録リンク</h2>
+    <p class="note" id="eventRegLink"></p>
+    <label>イベント名</label><input type="text" id="eventNameEdit">
+    <button class="save" id="renameEvent">イベント名を変更</button>
+    <div class="msg" id="msgRenameEvent"></div>
+  </div>
+  <div class="card" data-tab="basic">
+    <h2>編集パスワードの変更</h2>
+    <label>現在のパスワード</label><input type="password" id="passCurrent">
+    <label>新しいパスワード</label><input type="password" id="passNew">
+    <button class="save" id="changePass">パスワードを変更</button>
+    <div class="msg" id="msgChangePass"></div>
+  </div>
+  <div class="card" data-tab="basic">
+    <h2>交通ルート候補</h2>
+    <label>大学</label>
+    <select id="routeUni"></select>
+    <label>区間・方向</label>
+    <select id="routeSeg"></select>
+    <label>候補（1行に1つ）</label>
+    <textarea id="routeCands" rows="6"
+      placeholder="例：&#10;高速バス 大阪駅前 8:00発 → 松山駅前 13:30着&#10;フェリー 大阪南港 22:00発 → 東予港 翌6:00着"></textarea>
+    <button class="save" onclick="saveRoutesUI()">ルート候補を保存</button>
+    <div class="msg" id="msgRoutes"></div>
+  </div>
+</div>
+
+<script>
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbyT56OPO5CQke_SPWvzqyVFbcbEodVqaUahc1QkmSvhzyZnT4TzR3SMnHwGuAOXeY-X5Q/exec';
+window.google = window.google || {};
+google.script = {
+  url: { getLocation: function (cb) {
+    var params = {};
+    new URLSearchParams(location.search).forEach(function (v, k) { params[k] = v; });
+    cb({ parameter: params });
+  } },
+  run: (function () {
+    function makeRunner(onSuccess, onFailure) {
+      return new Proxy({}, { get: function (target, prop) {
+        if (prop === 'withSuccessHandler') return function (fn) { return makeRunner(fn, onFailure); };
+        if (prop === 'withFailureHandler') return function (fn) { return makeRunner(onSuccess, fn); };
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ fn: prop, args: args }) })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              if (data.ok) { if (onSuccess) onSuccess(data.result); }
+              else if (onFailure) onFailure(new Error(data.error));
+            })
+            .catch(function (e) { if (onFailure) onFailure(e); });
+        };
+      } });
+    }
+    return makeRunner(null, null);
+  })()
+};
+</script>
+<script>
+var CONFIG = null;
+var state = {
+  '活動': { selected: {}, year: null, month: null, el: 'calActivity', selEl: 'selActivity' },
+  '宿泊': { selected: {}, year: null, month: null, el: 'calLodging', selEl: 'selLodging' }
+};
+
+function pad(n) { return ('0' + n).slice(-2); }
+function key(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
+
+function renderCal(kind) {
+  var st = state[kind];
+  var now = new Date();
+  if (st.year === null) { st.year = now.getFullYear(); st.month = now.getMonth(); }
+  var first = new Date(st.year, st.month, 1);
+  var days = new Date(st.year, st.month + 1, 0).getDate();
+  var html = '<div class="cal-head"><button onclick="moveMonth(\'' + kind + '\',-1)">◀</button>' +
+    '<strong>' + st.year + '年' + (st.month + 1) + '月</strong>' +
+    '<button onclick="moveMonth(\'' + kind + '\',1)">▶</button></div>';
+  html += '<table class="cal"><tr>' +
+    '日月火水木金土'.split('').map(function (w) { return '<th>' + w + '</th>'; }).join('') + '</tr><tr>';
+  for (var i = 0; i < first.getDay(); i++) html += '<td></td>';
+  for (var d = 1; d <= days; d++) {
+    var dow = new Date(st.year, st.month, d).getDay();
+    var k = key(st.year, st.month, d);
+    var cls = 'day' + (st.selected[k] ? ' on' : '') + (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '');
+    html += '<td class="' + cls + '" onclick="toggleDay(\'' + kind + '\',\'' + k + '\')">' + d + '</td>';
+    if (dow === 6 && d !== days) html += '</tr><tr>';
+  }
+  html += '</tr></table>';
+  document.getElementById(st.el).innerHTML = html;
+  var list = Object.keys(st.selected).sort();
+  document.getElementById(st.selEl).textContent =
+    '選択中（' + list.length + '日）: ' + list.join(', ');
+}
+
+function moveMonth(kind, diff) {
+  var st = state[kind];
+  st.month += diff;
+  if (st.month < 0) { st.month = 11; st.year--; }
+  if (st.month > 11) { st.month = 0; st.year++; }
+  renderCal(kind);
+}
+
+function toggleDay(kind, k) {
+  var st = state[kind];
+  if (st.selected[k]) delete st.selected[k]; else st.selected[k] = true;
+  renderCal(kind);
+}
+
+function saveDatesUI(kind) {
+  var msg = document.getElementById(kind === '活動' ? 'msgActivity' : 'msgLodging');
+  google.script.run
+    .withSuccessHandler(function (r) { msg.textContent = '保存しました（' + r.count + '日）'; })
+    .withFailureHandler(function (e) { msg.textContent = '保存に失敗しました: ' + e.message; })
+    .saveDates(kind, Object.keys(state[kind].selected).sort(), PASSCODE, EVENT_ID);
+}
+
+function segmentKey(seg) { return seg[0] + 'ー' + seg[1]; }
+
+function renderRouteSegs() {
+  var uni = document.getElementById('routeUni').value;
+  var sel = document.getElementById('routeSeg');
+  sel.innerHTML = '';
+  (CONFIG.segments[uni] || []).forEach(function (seg) {
+    var k = segmentKey(seg);
+    [['行き', seg[0] + ' → ' + seg[1]], ['帰り', seg[1] + ' → ' + seg[0]]].forEach(function (dir) {
+      var o = document.createElement('option');
+      o.value = k + '|' + dir[0];
+      o.textContent = k + '（' + dir[0] + '：' + dir[1] + '）';
+      sel.appendChild(o);
+    });
+  });
+  loadRouteCands();
+}
+
+function loadRouteCands() {
+  var uni = document.getElementById('routeUni').value;
+  var parts = document.getElementById('routeSeg').value.split('|');
+  var cands = (((CONFIG.routeCandidates[uni] || {})[parts[0]] || {})[parts[1]]) || [];
+  document.getElementById('routeCands').value = cands.join('\n');
+}
+
+function saveRoutesUI() {
+  var uni = document.getElementById('routeUni').value;
+  var parts = document.getElementById('routeSeg').value.split('|');
+  var cands = document.getElementById('routeCands').value.split('\n');
+  var msg = document.getElementById('msgRoutes');
+  google.script.run
+    .withSuccessHandler(function (r) {
+      msg.textContent = '保存しました（候補' + r.count + '件）';
+      CONFIG.routeCandidates[uni] = CONFIG.routeCandidates[uni] || {};
+      CONFIG.routeCandidates[uni][parts[0]] = CONFIG.routeCandidates[uni][parts[0]] || { '行き': [], '帰り': [] };
+      CONFIG.routeCandidates[uni][parts[0]][parts[1]] =
+        cands.map(function (c) { return c.trim(); }).filter(function (c) { return c; });
+    })
+    .withFailureHandler(function (e) { msg.textContent = '保存に失敗しました: ' + e.message; })
+    .saveRouteCandidates(uni, parts[0], parts[1], cands, PASSCODE);
+}
+
+var REGISTRATIONS = [];
+function loadRegistrations() {
+  google.script.run.withSuccessHandler(function (list) {
+    CANCELLED = list.filter(function (r) { return r.cancelled; });
+    list = list.filter(function (r) { return !r.cancelled; });
+    REGISTRATIONS = list;
+    var opts = list.length
+      ? list.map(function (r) {
+          return '<option value="' + r.id + '">' + r.name + '（' + r.university + '・' + r.grade + '）</option>';
+        }).join('')
+      : '<option value="">登録者はまだいません</option>';
+    document.getElementById('regSelect').innerHTML = opts;
+    document.getElementById('editRegSelect').innerHTML = opts;
+    showRegistration();
+    if (typeof renderEditForm === 'function') renderEditForm(currentEditReg());
+    if (typeof renderLodgingList === 'function') renderLodgingList();
+    if (typeof renderTables === 'function') renderTables();
+    if (typeof renderHelpForm === 'function') renderHelpForm();
+  }).getRegistrations(EVENT_ID);
+}
+function currentReg() {
+  var id = document.getElementById('regSelect').value;
+  return REGISTRATIONS.filter(function (r) { return r.id === id; })[0];
+}
+function currentEditReg() {
+  var id = document.getElementById('editRegSelect').value;
+  return REGISTRATIONS.filter(function (r) { return r.id === id; })[0];
+}
+function showRegistration() {
+  var r = currentReg();
+  var el = document.getElementById('regSchedule');
+  if (!r) { el.innerHTML = ''; document.getElementById('regAdditions').value = ''; return; }
+  var rows = (r.timetable || []).map(function (e) {
+    var d = e.date ? e.date.split('-') : null;
+    var md = d ? (+d[1]) + '/' + (+d[2]) : '';
+    return '<tr><td style="padding:6px 10px;border-bottom:1px solid #eee;white-space:nowrap;">' + md +
+      '</td><td style="padding:6px 10px;border-bottom:1px solid #eee;white-space:nowrap;">' + (e.time || '') +
+      '</td><td style="padding:6px 10px;border-bottom:1px solid #eee;">' + e.content + '</td></tr>';
+  }).join('');
+  el.innerHTML = '<table style="border-collapse:collapse;width:100%;font-size:14px;">' +
+    '<tr><th style="text-align:left;padding:6px 10px;">日付</th><th style="text-align:left;padding:6px 10px;">時刻</th>' +
+    '<th style="text-align:left;padding:6px 10px;">内容</th></tr>' + rows + '</table>';
+  document.getElementById('regAdditions').value = r.additions;
+}
+function saveAdditionsUI() {
+  var r = currentReg();
+  var msg = document.getElementById('msgSchedule');
+  if (!r) { msg.textContent = '登録者がいません'; return; }
+  var additions = document.getElementById('regAdditions').value;
+  google.script.run
+    .withSuccessHandler(function () {
+      r.additions = additions;
+      msg.textContent = '保存しました'; loadRegistrations();
+    })
+    .withFailureHandler(function (e) { msg.textContent = '保存に失敗しました: ' + e.message; })
+    .saveScheduleAdditions(r.id, additions, PASSCODE);
+}
+
+function mdOf(d) {
+  if (!d) return '';
+  var p = d.split('-');
+  return (+p[1]) + '/' + (+p[2]);
+}
+function tableHtml(headers, rows) {
+  if (!rows.length) return '<p class="note">データがありません。</p>';
+  return '<table style="border-collapse:collapse;font-size:13px;white-space:nowrap;">' +
+    '<tr>' + headers.map(function (h) {
+      return '<th style="text-align:left;padding:6px 10px;border-bottom:2px solid #ccc;">' + h + '</th>';
+    }).join('') + '</tr>' +
+    rows.map(function (r) {
+      return '<tr>' + r.map(function (c, i) {
+        return '<td data-label="' + headers[i] + '" style="padding:6px 10px;border-bottom:1px solid #eee;white-space:normal;">' + c + '</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</table>';
+}
+function renderTables() {
+  // 交通表（従来形式：行き／帰り別、到着日・名前・所属・手段・出発/到着時刻と場所）
+  var parseLegsClient = function (label) {
+    var legs = [], re = /([^\s＋]+(?:\s[^\s＋]+?)?)\s*(\d{1,2}:\d{2})発?\s*→\s*([^\s＋]+?)\s*(翌)?(\d{1,2}:\d{2})着?/g, m;
+    while ((m = re.exec(String(label))) !== null) {
+      legs.push({ from: m[1].split(' ').pop(), dep: m[2], to: m[3], arrNext: !!m[4], arr: m[5] });
+    }
+    return legs;
+  };
+  var meansOf = function (label, leg) {
+    var idx = label.indexOf(leg.from);
+    var means = idx > 0 ? label.slice(0, idx).trim() : '';
+    if (means.indexOf('バス') >= 0) return '🚌' + means;
+    if (means.indexOf('特急') >= 0 || means.indexOf('JR') >= 0) return '🚃' + means;
+    if (means.indexOf('フェリー') >= 0) return '🚢' + means;
+    return means || label;
+  };
+  var transportRows = function (dir) {
+    var groups = {}, orderKeys = [];
+    REGISTRATIONS.forEach(function (r) {
+      var dates = (r.activityDates || '').split(', ').filter(function (d) { return d; });
+      var baseDate = dir === '行き' ? dates[0] : dates[dates.length - 1];
+      var legs = [];
+      if (r.freeRoute && r.freeRoute.trim()) {
+        if (dir === '行き') legs.push({ means: r.freeRoute.trim(), dep: '', from: '', arr: '', to: '', depDate: '' });
+      } else {
+        var routes = {};
+        try { routes = JSON.parse(r.routes || '{}'); } catch (e) {}
+        var order = ['大阪ー松山', '福山ー松山', '松山ー卯之町', '卯之町ー野村'];
+        if (dir === '帰り') order = order.slice().reverse();
+        var seenLabels = {};
+        order.forEach(function (seg) {
+          var label = routes[seg] && routes[seg][dir];
+          if (!label || label === '利用しない') return;
+          if (seenLabels[label]) return; // 2区間をまたがる便は1回だけ
+          seenLabels[label] = true;
+          var parsed = parseLegsClient(label);
+          if (!parsed.length) {
+            legs.push({ means: label, dep: '', from: '', arr: '', to: '', depDate: '' });
+          } else {
+            parsed.forEach(function (leg) {
+              var depDate = '';
+              if (dir === '行き' && leg.arrNext && baseDate) {
+                var dp = baseDate.split('-');
+                var prev = new Date(+dp[0], +dp[1] - 1, +dp[2] - 1);
+                depDate = (prev.getMonth() + 1) + '/' + prev.getDate() + ' ';
+              }
+              legs.push({ means: meansOf(label, leg), dep: leg.dep, from: leg.from,
+                arr: (leg.arrNext ? '翌' : '') + leg.arr, to: leg.to, depDate: depDate, arrNext: leg.arrNext });
+            });
+          }
+        });
+      }
+      if (!legs.length) return;
+      if (dir === '行き' && baseDate) {
+        // 経路の途中で日を跨ぐ場合、それより前の便は前日発として扱う
+        var offsets = [], offset = 0, prevArr = null;
+        legs.forEach(function (l) {
+          if (prevArr !== null && ('0' + l.dep).slice(-5) < ('0' + String(prevArr).replace('翌', '')).slice(-5)) offset++; // 翌朝の乗り継ぎ
+          offsets.push(offset);
+          offset += l.arrNext ? 1 : 0;
+          prevArr = l.arr;
+        });
+        var totalOffset = offset;
+        var pp = baseDate.split('-');
+        legs.forEach(function (l, i) {
+          var back = totalOffset - offsets[i];
+          if (back > 0) {
+            var d = new Date(+pp[0], +pp[1] - 1, +pp[2] - back);
+            l.depDate = (d.getMonth() + 1) + '/' + d.getDate() + ' ';
+          } else {
+            l.depDate = '';
+          }
+        });
+      }
+      var arrDate = baseDate ? mdOf(baseDate) : ''; // 行き=到着日、帰り=出発日
+      var key = arrDate + '|' + r.university + '|' + JSON.stringify(legs);
+      if (!groups[key]) {
+        groups[key] = { arrDate: arrDate, names: [], university: r.university, legs: legs };
+        orderKeys.push(key);
+      }
+      groups[key].names.push(r.name);
+    });
+    orderKeys.sort(function (a, b) {
+      var ga = groups[a], gb = groups[b];
+      var da = ga.arrDate.split('/').map(Number), db = gb.arrDate.split('/').map(Number);
+      if (da[0] !== db[0]) return da[0] - db[0];
+      if (da[1] !== db[1]) return da[1] - db[1];
+      return (ga.legs[0].dep || '') < (gb.legs[0].dep || '') ? -1 : 1;
+    });
+    var rows = [];
+    orderKeys.forEach(function (key) {
+      var g = groups[key];
+      g.legs.forEach(function (leg, i) {
+        rows.push([i === 0 ? g.arrDate : '', i === 0 ? g.names.join('') : '',
+          i === 0 ? g.university : '', leg.means, leg.depDate + leg.dep, leg.from,
+          leg.arr, leg.to, '', '', '']);
+      });
+    });
+    return rows;
+  };
+  var tHeaders = ['到着日', '名前', '所属', '手段', '出発時刻', '出発場所', '到着時刻', '到着場所',
+    '費用(￥)/1名', '支給', '自己負担'];
+  var tHeadersReturn = ['出発日'].concat(tHeaders.slice(1));
+  document.getElementById('tableTransport').innerHTML =
+    '<p class="note">※敬称略</p><h3>行き</h3>' + tableHtml(tHeaders, transportRows('行き')) +
+    '<h3>帰り</h3>' + tableHtml(tHeadersReturn, transportRows('帰り'));
+
+  // 宿泊表（宿泊先ごと）
+  var byFacility = {};
+  REGISTRATIONS.forEach(function (r) {
+    if (!r.lodgingNights) return;
+    var f = r.lodging || '（未定）';
+    (byFacility[f] = byFacility[f] || []).push(r);
+  });
+  var lRows = [];
+  Object.keys(byFacility).sort().forEach(function (f) {
+    byFacility[f].forEach(function (r, i) {
+      var nights = r.lodgingNights.split(', ').map(mdOf).join('、');
+      lRows.push([i === 0 ? f + '（' + byFacility[f].length + '人）' : '',
+        r.name, r.gender, r.university, nights]);
+    });
+  });
+  document.getElementById('tableLodging').innerHTML =
+    tableHtml(['宿泊先', '名前', '性別', '大学', '宿泊日'], lRows);
+
+  // 参加者表（活動日ごと○）
+  var allDates = {};
+  REGISTRATIONS.forEach(function (r) {
+    (r.activityDates || '').split(', ').forEach(function (d) { if (d) allDates[d] = true; });
+  });
+  var dates = Object.keys(allDates).sort();
+  var pRows = REGISTRATIONS.map(function (r) {
+    var mine = (r.activityDates || '').split(', ');
+    return [r.name, r.university, r.grade].concat(dates.map(function (d) {
+      return mine.indexOf(d) >= 0 ? '○' : '';
+    }));
+  });
+  var totals = ['合計', '', ''].concat(dates.map(function (d) {
+    return REGISTRATIONS.filter(function (r) {
+      return (r.activityDates || '').split(', ').indexOf(d) >= 0;
+    }).length + '人';
+  }));
+  if (pRows.length) pRows.push(totals);
+  document.getElementById('tableParticipants').innerHTML =
+    tableHtml(['名前', '大学', '学年'].concat(dates.map(mdOf)), pRows) +
+    (CANCELLED.length
+      ? '<h3>キャンセル者</h3>' + tableHtml(['名前', '大学', '学年'],
+          CANCELLED.map(function (r) { return [r.name, r.university, r.grade]; }))
+      : '');
+
+  // お手伝いスケジュール（管理者追加事項を全員分集約）
+  var help = [];
+  REGISTRATIONS.forEach(function (r) {
+    String(r.additions || '').split('\n').forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      var m = line.match(/^(\d{1,2}\/\d{1,2})(?:\s+(\d{1,2}[:：]\d{2}(?:\s*[-〜~–]\s*\d{1,2}[:：]\d{2})?))?\s+(.+)$/);
+      if (m) help.push({ date: m[1], time: (m[2] || '').replace(/：/g, ':'), name: r.name, id: r.id, content: m[3],
+        sort: m[1].split('/').map(function (x) { return ('0' + x).slice(-2); }).join('/') + ' ' + (m[2] || '') });
+      else help.push({ date: '', time: '', name: r.name, id: r.id, content: line, sort: '99/99' });
+    });
+  });
+  help.sort(function (a, b) { return a.sort < b.sort ? -1 : 1; });
+  var isBathRow = function (h) {
+    return h.content.indexOf('お風呂') === 0 || h.content.indexOf('入浴') === 0;
+  };
+  var bathRows = help.filter(isBathRow);
+  help = help.filter(function (h) { return !isBathRow(h); });
+  var groupRows = function (rows) {
+    var groups = {}, keys = [];
+    rows.forEach(function (h) {
+      var key = h.date + '|' + h.time + '|' + h.content;
+      if (!groups[key]) { groups[key] = { date: h.date, time: h.time, content: h.content, names: [], ids: [] }; keys.push(key); }
+      groups[key].names.push(h.name);
+      if (h.id) groups[key].ids.push(h.id);
+    });
+    return keys.map(function (k) { return groups[k]; });
+  };
+  document.getElementById('tableBath').innerHTML = tableHtml(
+    ['日付', '時間', '名前', '内容'],
+    groupRows(bathRows).map(function (g) { return [g.date, g.time, g.names.join('、'), g.content]; }));
+  window.HELP_GROUPS = groupRows(help);
+  document.getElementById('tableHelp').innerHTML = tableHtml(
+    ['日付', '時刻', '名前', '内容'].concat(EDIT_MODE ? [''] : []),
+    window.HELP_GROUPS.map(function (g, i) {
+      var row = [g.date, g.time, g.names.join('、'), g.content];
+      if (EDIT_MODE) row.push('<button data-help-edit="' + i + '">編集</button>');
+      return row;
+    }));
+  document.querySelectorAll('[data-help-edit]').forEach(function (btn) {
+    btn.onclick = function () { editHelpGroup(+btn.getAttribute('data-help-edit')); };
+  });
+}
+
+
+function dateChecks(elId, dates, selected) {
+  document.getElementById(elId).innerHTML = dates.map(function (d) {
+    return '<label style="display:inline-block;margin-right:12px;">' +
+      '<input type="checkbox" value="' + d + '"' +
+      (selected.indexOf(d) >= 0 ? ' checked' : '') + '> ' + mdOf(d) + '</label>';
+  }).join('') || '<span class="note">候補日が未設定です</span>';
+}
+function checkedDates(elId) {
+  return Array.prototype.map.call(
+    document.querySelectorAll('#' + elId + ' input:checked'),
+    function (c) { return c.value; });
+}
+function renderEditForm(r) {
+  if (!r || !CONFIG) return;
+  document.getElementById('editName').value = r.name;
+  document.getElementById('editGender').value = r.gender || '回答しない';
+  document.getElementById('editUniversity').value = r.university;
+  document.getElementById('editUniversityOther').value = r.universityOther || '';
+  document.getElementById('editGrade').value = r.grade;
+  dateChecks('editActivity', CONFIG.activityDates, (r.activityDates || '').split(', '));
+  dateChecks('editLodging', CONFIG.lodgingDates, (r.lodgingDates || '').split(', '));
+  document.getElementById('editFreeRoute').value = r.freeRoute || '';
+  renderEditRoutes(r);
+}
+function renderEditRoutes(r) {
+  var uni = document.getElementById('editUniversity').value;
+  var routes = {};
+  try { routes = JSON.parse((r && r.routes) || '{}'); } catch (e) {}
+  var segs = CONFIG.segments[uni] || [];
+  var html = '';
+  var addSelect = function (seg, dir) {
+    var key = segmentKey(seg);
+    var cands = (((CONFIG.routeCandidates[uni] || {})[key] || {})[dir]) || [];
+    var current = (routes[key] || {})[dir] || '利用しない';
+    var opts = ['利用しない'].concat(cands);
+    var isFree = opts.indexOf(current) < 0;
+    html += '<label>' + key + '（' + dir + '）</label>' +
+      '<select data-seg="' + key + '" data-dir="' + dir + '">' +
+      opts.map(function (o) {
+        return '<option' + (o === current ? ' selected' : '') + '>' + o + '</option>';
+      }).join('') +
+      '<option value="__free__"' + (isFree ? ' selected' : '') + '>その他（自由入力）</option></select>' +
+      '<input type="text" placeholder="ルートを入力" data-free-for="' + key + ':' + dir + '"' +
+      ' value="' + (isFree ? current.replace(/"/g, '&quot;') : '') + '"' +
+      ' style="display:' + (isFree ? 'block' : 'none') + ';">';
+  };
+  segs.forEach(function (seg) { addSelect(seg, '行き'); });
+  segs.slice().reverse().forEach(function (seg) { addSelect(seg, '帰り'); });
+  document.getElementById('editRoutes').innerHTML =
+    html || '<span class="note">そのほかの大学は自由入力欄を使ってください</span>';
+  document.querySelectorAll('#editRoutes select').forEach(function (sel) {
+    sel.onchange = function () {
+      var free = document.querySelector(
+        '[data-free-for="' + sel.getAttribute('data-seg') + ':' + sel.getAttribute('data-dir') + '"]');
+      if (free) free.style.display = sel.value === '__free__' ? 'block' : 'none';
+    };
+  });
+}
+document.getElementById('editUniversity').onchange = function () {
+  renderEditRoutes(currentEditReg());
+};
+document.getElementById('saveEdit').onclick = function () {
+  var r = currentEditReg();
+  var msg = document.getElementById('msgReg');
+  if (!r) { msg.textContent = '登録者がいません'; return; }
+  var routes = {};
+  document.querySelectorAll('#editRoutes select').forEach(function (sel) {
+    var seg = sel.getAttribute('data-seg'), dir = sel.getAttribute('data-dir');
+    routes[seg] = routes[seg] || {};
+    if (sel.value === '__free__') {
+      var free = document.querySelector('[data-free-for="' + seg + ':' + dir + '"]');
+      routes[seg][dir] = free ? free.value.trim() : '';
+    } else {
+      routes[seg][dir] = sel.value;
+    }
+  });
+  google.script.run
+    .withSuccessHandler(function () {
+      msg.textContent = '修正を保存しました。';
+      loadRegistrations();
+    })
+    .withFailureHandler(function (e) { msg.textContent = '保存に失敗しました: ' + e.message; })
+    .updateRegistration(r.id, {
+      name: document.getElementById('editName').value,
+      gender: document.getElementById('editGender').value,
+      university: document.getElementById('editUniversity').value,
+      universityOther: document.getElementById('editUniversityOther').value,
+      grade: document.getElementById('editGrade').value,
+      activityDates: checkedDates('editActivity'),
+      lodgingDates: checkedDates('editLodging'),
+      routes: routes,
+      freeRoute: document.getElementById('editFreeRoute').value
+    }, PASSCODE);
+};
+
+document.querySelectorAll('.exportBtn').forEach(function (btn) {
+btn.onclick = function () {
+  var msg = btn.parentElement.querySelector('.exportMsg');
+  msg.textContent = '出力中…';
+  google.script.run
+    .withSuccessHandler(function (res) {
+      msg.innerHTML = '出力しました: <a href="' + res.url + '" target="_blank">' + res.url + '</a>' +
+        '（このスプレッドシートを共有してください）';
+    })
+    .withFailureHandler(function (e) { msg.textContent = '出力に失敗しました: ' + e.message; })
+    .exportTables(PASSCODE, EVENT_ID);
+};
+});
+
+
+// 確認／編集モード
+var PASSCODE = '';
+var EVENT_ID = '';
+var REGISTER_MODE = false;
+var CANCEL_MODE = false;
+var CANCELLED = [];
+var EDIT_MODE = false;
+function applyMode() {
+  document.getElementById('modeSelect').style.display = 'none';
+  document.getElementById('eventSelect').style.display = '';
+  document.getElementById('eventCreate').style.display = EDIT_MODE ? '' : 'none';
+  google.script.run.withSuccessHandler(function (events) {
+    document.getElementById('eventList').innerHTML = events.map(function (e) {
+      return '<button style="display:block;width:100%;text-align:left;font-size:16px;' +
+        'padding:12px;margin:6px 0;" data-event-id="' + e.id + '">' + e.name + '</button>';
+    }).join('');
+    document.querySelectorAll('[data-event-id]').forEach(function (btn) {
+      btn.onclick = function () { selectEvent(btn.getAttribute('data-event-id'), btn.textContent); };
+    });
+  }).getEvents();
+}
+function selectEvent(id, name) {
+  EVENT_ID = id;
+  if (CANCEL_MODE) {
+    document.getElementById('eventSelect').style.display = 'none';
+    document.getElementById('cancelArea').style.display = '';
+    google.script.run.withSuccessHandler(function (list) {
+      var active = list.filter(function (r) { return !r.cancelled; });
+      document.getElementById('cancelSelect').innerHTML = active.length
+        ? active.map(function (r) {
+            return '<option value="' + r.id + '">' + r.name + '（' + r.university + '・' + r.grade + '）</option>';
+          }).join('')
+        : '<option value="">登録者はまだいません</option>';
+    }).getRegistrations(EVENT_ID);
+    return;
+  }
+  if (REGISTER_MODE) {
+    location.href = 'register.html?event=' + encodeURIComponent(id);
+    return;
+  }
+  document.getElementById('eventSelect').style.display = 'none';
+  document.getElementById('tabs').style.display = 'flex';
+  document.getElementById('eventNameEdit').value = name || '';
+  var hdr = document.getElementById('eventNameHeader');
+  hdr.textContent = name || ''; hdr.style.display = name ? '' : 'none';
+  loadManagers();
+  document.getElementById('eventRegLink').textContent =
+    location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID;
+  loadRegistrations();
+  loadAdminConfig();
+  if (!EDIT_MODE) {
+    ['basic', 'edit'].forEach(function (tab) {
+      document.querySelector('[data-tab-btn="' + tab + '"]').style.display = 'none';
+    });
+    document.querySelectorAll('[data-edit-only]').forEach(function (el) {
+      el.style.display = 'none';
+    });
+    document.querySelectorAll('.exportBtn').forEach(function (el) {
+      el.style.display = 'none';
+    });
+    showTab('participants');
+  } else {
+    showTab('participants');
+  }
+}
+document.getElementById('topTitle').onclick = function () {
+  location.href = 'index.html';
+};
+document.getElementById('modeCancel').onclick = function () {
+  CANCEL_MODE = true; EDIT_MODE = false; applyMode();
+};
+document.getElementById('modeRegister').onclick = function () {
+  REGISTER_MODE = true; EDIT_MODE = false; applyMode();
+};
+document.getElementById('modeView').onclick = function () {
+  EDIT_MODE = false; applyMode();
+};
+document.getElementById('modeEdit').onclick = function () {
+  document.getElementById('passArea').style.display = '';
+  document.getElementById('passInput').focus();
+};
+document.getElementById('passSubmit').onclick = function () {
+  var pass = document.getElementById('passInput').value;
+  google.script.run
+    .withSuccessHandler(function (ok) {
+      if (ok) { PASSCODE = pass; EDIT_MODE = true; applyMode(); }
+      else document.getElementById('msgPass').textContent = 'パスワードが違います。';
+    })
+    .withFailureHandler(function (e) {
+      document.getElementById('msgPass').textContent = 'エラー: ' + e.message;
+    })
+    .verifyPasscode(pass);
+};
+document.getElementById('cancelSubmit').onclick = function () {
+  var sel = document.getElementById('cancelSelect');
+  if (!sel.value) return;
+  if (!confirm('本当にキャンセルしますか？')) return;
+  google.script.run
+    .withSuccessHandler(function () {
+      document.getElementById('cancelArea').innerHTML =
+        '<h2>キャンセルが完了しました</h2>';
+    })
+    .withFailureHandler(function (e) {
+      document.getElementById('msgCancel').textContent = 'エラー: ' + e.message;
+    })
+    .cancelRegistration(sel.value);
+};
+document.getElementById('createEvent').onclick = function () {
+  var msg = document.getElementById('msgEvent');
+  google.script.run
+    .withSuccessHandler(function (res) { selectEvent(res.id, res.name); })
+    .withFailureHandler(function (e) { msg.textContent = '作成に失敗しました: ' + e.message; })
+    .createEvent(document.getElementById('newEventName').value, PASSCODE);
+};
+function loadManagers() {
+  google.script.run.withSuccessHandler(function (m) {
+    ['lodging', 'transport', 'help', 'bath'].forEach(function (tab) {
+      document.getElementById('manager-' + tab).textContent = m[tab] || '（未設定）';
+      document.getElementById('managerInput-' + tab).value = m[tab] || '';
+    });
+  }).getManagers(EVENT_ID);
+}
+document.querySelectorAll('[data-manager-save]').forEach(function (btn) {
+  btn.onclick = function () {
+    var tab = btn.getAttribute('data-manager-save');
+    google.script.run
+      .withSuccessHandler(function () { loadManagers(); })
+      .saveManager(EVENT_ID, tab, document.getElementById('managerInput-' + tab).value, PASSCODE);
+  };
+});
+document.getElementById('renameEvent').onclick = function () {
+  var msg = document.getElementById('msgRenameEvent');
+  google.script.run
+    .withSuccessHandler(function () {
+      msg.textContent = 'イベント名を変更しました。';
+      document.getElementById('eventNameHeader').textContent =
+        document.getElementById('eventNameEdit').value;
+    })
+    .withFailureHandler(function (e) { msg.textContent = '変更に失敗しました: ' + e.message; })
+    .renameEvent(EVENT_ID, document.getElementById('eventNameEdit').value, PASSCODE);
+};
+document.getElementById('changePass').onclick = function () {
+  var msg = document.getElementById('msgChangePass');
+  google.script.run
+    .withSuccessHandler(function () {
+      PASSCODE = document.getElementById('passNew').value.trim();
+      msg.textContent = 'パスワードを変更しました。';
+    })
+    .withFailureHandler(function (e) { msg.textContent = '変更に失敗しました: ' + e.message; })
+    .changePasscode(document.getElementById('passCurrent').value,
+      document.getElementById('passNew').value);
+};
+
+// タブ切り替え
+function showTab(tab) {
+  document.querySelectorAll('[data-tab]').forEach(function (el) {
+    var show = el.getAttribute('data-tab') === tab;
+    if (show && !EDIT_MODE && el.hasAttribute('data-edit-only')) show = false;
+    el.style.display = show ? '' : 'none';
+  });
+  document.querySelectorAll('[data-tab-btn]').forEach(function (btn) {
+    var active = btn.getAttribute('data-tab-btn') === tab;
+    btn.style.background = active ? '#4c7a45' : '';
+    btn.style.color = active ? '#fff' : '';
+    btn.style.fontWeight = active ? 'bold' : '';
+  });
+}
+document.querySelectorAll('[data-tab-btn]').forEach(function (btn) {
+  btn.onclick = function () { showTab(btn.getAttribute('data-tab-btn')); };
+});
+showTab('none');
+
+// お手伝い登録フォーム
+function renderHelpForm() {
+  if (CONFIG) {
+    document.getElementById('helpDate').innerHTML = CONFIG.activityDates.map(function (d) {
+      return '<option value="' + d + '">' + mdOf(d) + '</option>';
+    }).join('');
+  }
+  var checks = REGISTRATIONS.map(function (r) {
+    return '<label style="display:inline-block;margin-right:12px;">' +
+      '<input type="checkbox" value="' + r.id + '"> ' + r.name + '</label>';
+  }).join('') || '<span class="note">登録者はまだいません</span>';
+  document.getElementById('helpParticipants').innerHTML = checks;
+  document.getElementById('bathParticipants').innerHTML = checks;
+  if (CONFIG) {
+    document.getElementById('bathDate').innerHTML = CONFIG.activityDates.map(function (d) {
+      return '<option value="' + d + '">' + mdOf(d) + '</option>';
+    }).join('');
+  }
+}
+var EDITING_HELP_LINE = '';
+function editHelpGroup(i) {
+  var g = window.HELP_GROUPS[i];
+  if (!g) return;
+  EDITING_HELP_LINE = g.date + (g.time ? ' ' + g.time : '') + ' ' + g.content;
+  var year = (CONFIG && CONFIG.activityDates[0] || '').split('-')[0];
+  var dp = g.date.split('/');
+  document.getElementById('helpDate').value =
+    year + '-' + ('0' + dp[0]).slice(-2) + '-' + ('0' + dp[1]).slice(-2);
+  var tp = g.time.split('-');
+  document.getElementById('helpStart').value = tp[0] || '';
+  document.getElementById('helpEnd').value = tp[1] || '';
+  var items = g.content.match(/（持ち物：(.*)）$/);
+  document.getElementById('helpItems').value = items ? items[1] : '';
+  document.getElementById('helpContent').value =
+    items ? g.content.slice(0, items.index) : g.content;
+  document.querySelectorAll('#helpParticipants input').forEach(function (c) {
+    c.checked = g.ids.indexOf(c.value) >= 0;
+  });
+  document.getElementById('addHelp').textContent = 'お手伝いを更新';
+  document.getElementById('msgHelp').textContent = '編集中です。変更して「お手伝いを更新」を押してください。';
+  window.scrollTo(0, 0);
+}
+document.getElementById('addHelp').onclick = function () {
+  var msg = document.getElementById('msgHelp');
+  var ids = Array.prototype.map.call(
+    document.querySelectorAll('#helpParticipants input:checked'),
+    function (c) { return c.value; });
+  var runner = google.script.run
+    .withSuccessHandler(function (res) {
+      msg.textContent = res.count + '人に登録しました: ' + res.line;
+      document.getElementById('helpContent').value = '';
+      document.getElementById('helpItems').value = '';
+      EDITING_HELP_LINE = '';
+      document.getElementById('addHelp').textContent = 'お手伝いを登録';
+      loadRegistrations();
+    })
+    .withFailureHandler(function (e) { msg.textContent = '登録に失敗しました: ' + e.message; });
+  var content = document.getElementById('helpContent').value +
+    (document.getElementById('helpItems').value.trim()
+      ? '（持ち物：' + document.getElementById('helpItems').value.trim() + '）' : '');
+  if (EDITING_HELP_LINE) {
+    runner.replaceHelpSchedule(EDITING_HELP_LINE,
+      document.getElementById('helpDate').value,
+      document.getElementById('helpStart').value,
+      document.getElementById('helpEnd').value,
+      content, ids, PASSCODE);
+  } else {
+    runner.addHelpSchedule(
+      document.getElementById('helpDate').value,
+      document.getElementById('helpStart').value,
+      document.getElementById('helpEnd').value,
+      content, ids, PASSCODE);
+  }
+};
+
+document.getElementById('addBath').onclick = function () {
+  var msg = document.getElementById('msgBath');
+  var ids = Array.prototype.map.call(
+    document.querySelectorAll('#bathParticipants input:checked'),
+    function (c) { return c.value; });
+  var content = document.getElementById('bathContent').value.trim();
+  google.script.run
+    .withSuccessHandler(function (res) {
+      msg.textContent = res.count + '人に登録しました: ' + res.line;
+      document.getElementById('bathContent').value = '';
+      loadRegistrations();
+    })
+    .withFailureHandler(function (e) { msg.textContent = '登録に失敗しました: ' + e.message; })
+    .addHelpSchedule(
+      document.getElementById('bathDate').value,
+      document.getElementById('bathStart').value,
+      document.getElementById('bathEnd').value,
+      'お風呂' + (content ? ' ' + content : ''),
+      ids, PASSCODE);
+};
+document.getElementById('regSelect').onchange = showRegistration;
+document.getElementById('editRegSelect').onchange = function () {
+  if (typeof renderEditForm === 'function') renderEditForm(currentEditReg());
+};
+document.getElementById('deleteReg').onclick = function () {
+  var r = currentEditReg();
+  var msg = document.getElementById('msgReg');
+  if (!r) { msg.textContent = '登録者がいません'; return; }
+  if (!confirm(r.name + ' さん（' + r.university + '・' + r.grade + '）の登録を削除します。元に戻せません。よろしいですか？')) return;
+  google.script.run
+    .withSuccessHandler(function (res) {
+      msg.textContent = res.name + ' さんの登録を削除しました。';
+      loadRegistrations();
+    })
+    .withFailureHandler(function (e) { msg.textContent = '削除に失敗しました: ' + e.message; })
+    .deleteRegistration(r.id, PASSCODE);
+};
+
+var facilities = [];
+function lodgingMsg(text) {
+  document.getElementById('lodgingResult').innerHTML =
+    '<p class="note">' + text + '</p>';
+}
+function loadFacilities() {
+  google.script.run.withSuccessHandler(function (list) {
+    facilities = list;
+    renderFacilityForms();
+    renderLodgingList();
+  }).getLodgingFacilities();
+}
+function renderFacilityForms() {
+  document.getElementById('facilityForms').innerHTML = facilities.map(function (f, i) {
+    return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0;">' +
+      '<label style="margin:0;">宿泊先名</label>' +
+      '<input type="text" data-fac-name="' + i + '" value="' + f.name + '" style="flex:1;">' +
+      '<label style="margin:0;">定員</label>' +
+      '<input type="number" min="1" data-fac-cap="' + i + '" value="' + f.capacity + '" style="width:70px;">' +
+      '<button data-fac-del="' + i + '">削除</button></div>';
+  }).join('');
+  document.querySelectorAll('[data-fac-del]').forEach(function (btn) {
+    btn.onclick = function () {
+      facilities = collectFacilities();
+      facilities.splice(+btn.getAttribute('data-fac-del'), 1);
+      renderFacilityForms();
+    };
+  });
+}
+function collectFacilities() {
+  var list = [];
+  document.querySelectorAll('[data-fac-name]').forEach(function (input) {
+    var i = input.getAttribute('data-fac-name');
+    var cap = document.querySelector('[data-fac-cap="' + i + '"]');
+    if (input.value.trim()) list.push({ name: input.value.trim(), capacity: +cap.value || 0 });
+  });
+  return list;
+}
+document.getElementById('addFacility').onclick = function () {
+  facilities = collectFacilities();
+  facilities.push({ name: '', capacity: '' });
+  renderFacilityForms();
+};
+function renderLodgingList() {
+  var el = document.getElementById('lodgingList');
+  if (!REGISTRATIONS.length) { el.innerHTML = '<p class="note">登録者はまだいません。</p>'; return; }
+  el.innerHTML = REGISTRATIONS.map(function (r) {
+    var opts = ['<option value="">（未定）</option>'].concat(facilities.map(function (f) {
+      return '<option value="' + f.name + '"' + (r.lodging === f.name ? ' selected' : '') +
+        '>' + f.name + '（定員' + f.capacity + '）</option>';
+    })).join('');
+    return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0;">' +
+      '<span style="flex:1;">' + r.name + '（' + r.gender + '・' + r.university + '）' +
+      (r.lodgingNights ? '' : ' ※宿泊なし') + '</span>' +
+      '<select data-lodging-id="' + r.id + '">' + opts + '</select></div>';
+  }).join('');
+  el.querySelectorAll('select[data-lodging-id]').forEach(function (sel) {
+    sel.onchange = function () {
+      google.script.run
+        .withSuccessHandler(function () { lodgingMsg('宿泊先を保存しました。'); loadRegistrations(); })
+        .withFailureHandler(function (e) { lodgingMsg('エラー: ' + e.message); })
+        .setLodging(sel.getAttribute('data-lodging-id'), sel.value, PASSCODE);
+    };
+  });
+}
+document.getElementById('saveFacilities').onclick = function () {
+  var list = collectFacilities();
+  google.script.run
+    .withSuccessHandler(function () { lodgingMsg('宿泊先を保存しました。'); loadFacilities(); })
+    .withFailureHandler(function (e) { lodgingMsg('エラー: ' + e.message); })
+    .saveLodgingFacilities(list, PASSCODE);
+};
+document.getElementById('autoAssign').onclick = function () {
+  if (!confirm('宿泊する登録者全員を自動で割り振ります。よろしいですか？')) return;
+  google.script.run
+    .withSuccessHandler(function (res) {
+      var html = '<table style="border-collapse:collapse;font-size:14px;">' +
+        res.assigned.map(function (a) {
+          return '<tr><td style="padding:4px 10px;">' + a.facility + '</td><td style="padding:4px 10px;">' +
+            a.name + '（' + a.gender + '）</td></tr>';
+        }).join('') + '</table>';
+      if (res.unassigned.length) {
+        html += '<p class="note">割り振れませんでした: ' + res.unassigned.join('、') + '</p>';
+      }
+      document.getElementById('lodgingResult').innerHTML = html;
+      loadRegistrations();
+    })
+    .withFailureHandler(function (e) { lodgingMsg('エラー: ' + e.message); })
+    .autoAssignLodging(PASSCODE, EVENT_ID);
+};
+loadFacilities();
+
+function loadAdminConfig() {
+google.script.run.withSuccessHandler(function (config) {
+  CONFIG = config;
+  config.activityDates.forEach(function (d) { state['活動'].selected[d] = true; });
+  config.lodgingDates.forEach(function (d) { state['宿泊'].selected[d] = true; });
+  // 最初の候補日がある月から表示する
+  ['活動', '宿泊'].forEach(function (kind) {
+    var dates = kind === '活動' ? config.activityDates : config.lodgingDates;
+    if (dates.length) {
+      var p = dates[0].split('-');
+      state[kind].year = +p[0]; state[kind].month = +p[1] - 1;
+    }
+    renderCal(kind);
+  });
+  var uniSel = document.getElementById('routeUni');
+  uniSel.innerHTML = config.universities.map(function (u) { return '<option>' + u + '</option>'; }).join('');
+  uniSel.onchange = renderRouteSegs;
+  document.getElementById('routeSeg').onchange = loadRouteCands;
+  renderRouteSegs();
+  if (typeof renderEditForm === 'function' && currentEditReg()) renderEditForm(currentEditReg());
+  if (typeof renderHelpForm === 'function') renderHelpForm();
+}).getAdminConfig(EVENT_ID);
+}
+</script>
+</body>
+</html>

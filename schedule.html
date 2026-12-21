@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; margin: 0; background: #f5f7f4; color: #222; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee; }
+  td.date, td.time { white-space: nowrap; }
+  .note { font-size: 13px; color: #666; }
+  .err { background: #fbe3e3; padding: 12px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">マイスケジュール</h1>
+  <div class="card" id="content">読み込み中…</div>
+  <p class="note">※交通の日付は、行き＝活動初日（大阪発の夜行バスは前日発）、帰り＝活動最終日として表示しています。予定が追加・変更された場合も、このページで最新の内容が確認できます。</p>
+</div>
+<script>
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbyT56OPO5CQke_SPWvzqyVFbcbEodVqaUahc1QkmSvhzyZnT4TzR3SMnHwGuAOXeY-X5Q/exec';
+window.google = window.google || {};
+google.script = {
+  url: { getLocation: function (cb) {
+    var params = {};
+    new URLSearchParams(location.search).forEach(function (v, k) { params[k] = v; });
+    cb({ parameter: params });
+  } },
+  run: (function () {
+    function makeRunner(onSuccess, onFailure) {
+      return new Proxy({}, { get: function (target, prop) {
+        if (prop === 'withSuccessHandler') return function (fn) { return makeRunner(fn, onFailure); };
+        if (prop === 'withFailureHandler') return function (fn) { return makeRunner(onSuccess, fn); };
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ fn: prop, args: args }) })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              if (data.ok) { if (onSuccess) onSuccess(data.result); }
+              else if (onFailure) onFailure(new Error(data.error));
+            })
+            .catch(function (e) { if (onFailure) onFailure(e); });
+        };
+      } });
+    }
+    return makeRunner(null, null);
+  })()
+};
+</script>
+<script>
+// Apps Scriptのiframe内ではURLパラメータを google.script.url から取得する
+google.script.url.getLocation(function (loc) {
+  var id = (loc.parameter && loc.parameter.id) || '';
+  google.script.run
+  .withSuccessHandler(function (data) {
+    document.getElementById('title').textContent =
+      data.name + ' さんのスケジュール（' + data.university + '・' + data.grade + '）';
+    var w = '日月火水木金土';
+    var rows = (data.timetable || []).map(function (e) {
+      var md = '';
+      if (e.date) {
+        var p = e.date.split('-');
+        var d = new Date(+p[0], +p[1] - 1, +p[2]);
+        md = (+p[1]) + '/' + (+p[2]) + '（' + w[d.getDay()] + '）';
+      }
+      return '<tr><td class="date">' + md + '</td><td class="time">' + (e.time || '') +
+        '</td><td>' + e.content + '</td></tr>';
+    }).join('');
+    document.getElementById('content').innerHTML =
+      '<table><tr><th>日付</th><th>時刻</th><th>内容</th></tr>' + rows + '</table>';
+  })
+  .withFailureHandler(function (e) {
+    document.getElementById('content').innerHTML =
+      '<div class="err">' + e.message + '</div>';
+  })
+  .getSchedule(id);
+});
+</script>
+</body>
+</html>

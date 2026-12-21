@@ -377,39 +377,43 @@ function renderTimeline() {
   if (!isFinite(minT)) { el.innerHTML = '<p class="note">データがありません。</p>'; return; }
   var startHour = Math.floor(minT / 60) * 60;
   var endHour = Math.ceil(maxT / 60) * 60;
-  // セル割り当て（1時間刻み、同じ予定は rowspan で結合）
-  var rows = [];
-  for (var t = startHour; t < endHour; t += 60) rows.push(t);
-  var cellEvent = REGISTRATIONS.map(function (_, i) {
-    return rows.map(function (t) {
-      var ev = null;
-      events[i].forEach(function (e) { if (e.start < t + 60 && e.end > t) ev = e; });
-      return ev;
-    });
-  });
-  var html = '<table style="border-collapse:collapse;font-size:12px;min-width:100%;">' +
-    '<tr><th style="padding:6px;border:1px solid #ddd;background:#4c7a45;color:#fff;">時刻</th>' +
-    REGISTRATIONS.map(function (r) {
-      return '<th style="padding:6px;border:1px solid #ddd;background:#4c7a45;color:#fff;white-space:nowrap;">' + r.name + '</th>';
-    }).join('') + '</tr>';
-  rows.forEach(function (t, ri) {
+  var H = 56; // 1時間の高さ(px)
+  var fmt = function (t) {
     var d = new Date(t * 60000);
-    var label = (d.getHours() === 0 || ri === 0)
-      ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + '時'
-      : d.getHours() + '時';
-    html += '<tr><td style="padding:4px 6px;border:1px solid #ddd;white-space:nowrap;background:#f4f8f2;">' + label + '</td>';
-    REGISTRATIONS.forEach(function (_, i) {
-      var ev = cellEvent[i][ri];
-      if (ev && ri > 0 && cellEvent[i][ri - 1] === ev) return; // rowspan 継続
-      if (!ev) { html += '<td style="border:1px solid #eee;"></td>'; return; }
-      var span = 1;
-      while (ri + span < rows.length && cellEvent[i][ri + span] === ev) span++;
-      html += '<td rowspan="' + span + '" style="border:1px solid #ddd;background:' + ev.color +
-        ';padding:4px;vertical-align:top;">' + ev.label + '</td>';
+    return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
+  };
+  var totalH = (endHour - startHour) / 60 * H;
+  var html = '<div style="display:flex;min-width:100%;">' +
+    '<div style="flex:0 0 64px;position:relative;height:' + totalH + 'px;">';
+  for (var t = startHour; t <= endHour; t += 60) {
+    var d = new Date(t * 60000);
+    var label = d.getHours() === 0 || t === startHour
+      ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':00'
+      : d.getHours() + ':00';
+    html += '<div style="position:absolute;top:' + ((t - startHour) / 60 * H - 8) +
+      'px;right:6px;font-size:11px;color:#888;white-space:nowrap;">' + label + '</div>';
+  }
+  html += '</div>';
+  REGISTRATIONS.forEach(function (r, i) {
+    html += '<div style="flex:1 0 110px;">' +
+      '<div style="text-align:center;font-weight:bold;font-size:13px;padding:6px 2px;background:#4c7a45;color:#fff;border-radius:6px 6px 0 0;">' + r.name + '</div>' +
+      '<div style="position:relative;height:' + totalH + 'px;border-left:1px solid #eee;">';
+    for (var t2 = startHour; t2 <= endHour; t2 += 60) {
+      html += '<div style="position:absolute;top:' + ((t2 - startHour) / 60 * H) +
+        'px;left:0;right:0;border-top:1px solid #eee;"></div>';
+    }
+    events[i].forEach(function (e) {
+      var top = (e.start - startHour) / 60 * H;
+      var height = Math.max((e.end - e.start) / 60 * H, 30);
+      html += '<div style="position:absolute;top:' + top + 'px;left:3px;right:3px;height:' + height +
+        'px;background:' + e.color + ';border-left:3px solid #4c7a45;border-radius:6px;' +
+        'padding:3px 5px;font-size:12px;overflow:hidden;box-sizing:border-box;">' +
+        '<div style="font-weight:bold;">' + e.label + '</div>' +
+        '<div style="font-size:11px;color:#555;">' + fmt(e.start) + '–' + fmt(e.end) + '</div></div>';
     });
-    html += '</tr>';
+    html += '</div></div>';
   });
-  el.innerHTML = html + '</table>';
+  el.innerHTML = html + '</div>';
 }
 </script>
 <script>

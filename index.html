@@ -51,6 +51,7 @@
   td, th { white-space: normal !important; word-break: break-all; min-width: 0 !important; padding: 4px !important; }
   div { overflow: visible !important; }
 }
+#tabs button { font-size:16px; padding:12px 16px; }
 </style>
 </head>
 <body>
@@ -86,15 +87,15 @@
     <div class="msg" id="msgCancel"></div>
   </div>
   <h2 id="eventNameHeader" style="display:none;font-size:22px;margin:8px 0 12px;"></h2>
-  <button id="pdfBtn" style="display:none;margin-bottom:12px;">PDF化する（印刷）</button>
+  <button id="pdfBtn" style="display:none;margin-bottom:12px;font-size:17px;padding:12px 22px;">PDF化する（印刷）</button>
   <div id="tabs" style="display:none;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
     <button data-tab-btn="basic">基本情報</button>
     <button data-tab-btn="participants">参加者</button>
-    <button data-tab-btn="timeline">全体スケジュール</button>
     <button data-tab-btn="lodging">宿泊</button>
     <button data-tab-btn="transport">交通</button>
     <button data-tab-btn="help">お手伝い</button>
     <button data-tab-btn="bath">お風呂</button>
+    <button data-tab-btn="timeline">全体スケジュール</button>
     <button data-tab-btn="schedule">個別スケジュール</button>
     <button data-tab-btn="edit">登録情報修正</button>
   </div>

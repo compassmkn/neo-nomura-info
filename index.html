@@ -314,6 +314,8 @@ function renderTimeline() {
     var legs = [], re = /([^\s＋]+(?:\s[^\s＋]+?)?)\s*(\d{1,2}:\d{2})発?\s*→\s*([^\s＋]+?)\s*(翌)?(\d{1,2}:\d{2})着?/g, m;
     while ((m = re.exec(String(label))) !== null) {
       var means = m[1].split(' ').slice(0, -1).join(' ') || m[1];
+      var fl = means.match(/(ANA|JAL|JTA|RAC|SKY|Peach|IBEX|FDA|SFJ|ADO|ORC|SNJ|NH|JL|MM|BC|HD|NU|OC|7G|6J|FW)\s?\d{1,4}/);
+      if (fl) means = '✈️' + fl[0].replace(/\s/, '');
       legs.push({ means: means, dep: m[2], arrNext: !!m[4], arr: m[5] });
     }
     return legs;
@@ -604,6 +606,8 @@ function renderTables() {
   var meansOf = function (label, leg) {
     var idx = label.indexOf(leg.from);
     var means = idx > 0 ? label.slice(0, idx).trim() : '';
+    var flight = means.match(/(ANA|JAL|JTA|RAC|SKY|Peach|IBEX|FDA|SFJ|ADO|ORC|SNJ|NH|JL|MM|BC|HD|NU|OC|7G|6J|FW)\s?\d{1,4}/);
+    if (flight) return '✈️' + flight[0].replace(/\s/, '');
     if (means.indexOf('バス') >= 0) return '🚌' + means;
     if (means.indexOf('特急') >= 0 || means.indexOf('JR') >= 0) return '🚃' + means;
     if (means.indexOf('フェリー') >= 0) return '🚢' + means;

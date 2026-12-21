@@ -194,7 +194,7 @@ function autoSelectRoutes() {
   var backTime = document.getElementById('autoBackTime').value;
   if (backTime) {
     var q = backTime.split(':'), deadline = (+q[0]) * 60 + (+q[1]), ok2 = true;
-    segs.slice().reverse().forEach(function (seg) {
+    segs.forEach(function (seg) {
       var cands = candsOf(seg, '帰り').filter(function (c) { return (c.arr % 1440) <= deadline && c.arr < 1440 + deadline; })
         .sort(function (a, b) { return b.dep - a.dep; });
       if (!cands.length) { ok2 = false; return; }

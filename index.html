@@ -916,7 +916,7 @@ function applyMode() {
   document.getElementById('modeSelect').style.display = 'none';
   document.getElementById('eventSelect').style.display = '';
   document.getElementById('eventCreate').style.display = EDIT_MODE ? '' : 'none';
-  google.script.run.withSuccessHandler(function (events) {
+  var renderEvents = function (events) {
     document.getElementById('eventList').innerHTML = events.map(function (e) {
       return '<button style="display:block;width:100%;text-align:left;font-size:16px;' +
         'padding:12px;margin:6px 0;" data-event-id="' + e.id + '">' + e.name + '</button>';
@@ -924,6 +924,14 @@ function applyMode() {
     document.querySelectorAll('[data-event-id]').forEach(function (btn) {
       btn.onclick = function () { selectEvent(btn.getAttribute('data-event-id'), btn.textContent); };
     });
+  };
+  try {
+    var cached = localStorage.getItem('neoEvents');
+    if (cached) renderEvents(JSON.parse(cached));
+  } catch (e) {}
+  google.script.run.withSuccessHandler(function (events) {
+    try { localStorage.setItem('neoEvents', JSON.stringify(events)); } catch (e) {}
+    renderEvents(events);
   }).getEvents();
 }
 function selectEvent(id, name) {

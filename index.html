@@ -385,19 +385,19 @@ function renderTimeline() {
   };
   var totalH = (endHour - startHour) / 60 * H;
   var html = '<div style="display:flex;min-width:100%;">' +
-    '<div style="flex:0 0 64px;position:relative;height:' + totalH + 'px;">';
+    '<div style="flex:0 0 64px;"><div style="height:32px;"></div><div style="position:relative;height:' + totalH + 'px;">';
   for (var t = startHour; t <= endHour; t += 60) {
     var d = new Date(t * 60000);
     var label = d.getHours() === 0 || t === startHour
       ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':00'
       : d.getHours() + ':00';
-    html += '<div style="position:absolute;top:' + ((t - startHour) / 60 * H - 8) +
-      'px;right:6px;font-size:11px;color:#888;white-space:nowrap;">' + label + '</div>';
+    html += '<div style="position:absolute;top:' + ((t - startHour) / 60 * H) +
+      'px;right:6px;transform:translateY(-50%);font-size:11px;color:#888;white-space:nowrap;">' + label + '</div>';
   }
-  html += '</div>';
+  html += '</div></div>';
   REGISTRATIONS.forEach(function (r, i) {
     html += '<div style="flex:1 0 110px;">' +
-      '<div style="text-align:center;font-weight:bold;font-size:13px;padding:6px 2px;background:#4c7a45;color:#fff;border-radius:6px 6px 0 0;">' + r.name + '</div>' +
+      '<div style="text-align:center;font-weight:bold;font-size:13px;height:32px;box-sizing:border-box;padding:6px 2px;background:#4c7a45;color:#fff;border-radius:6px 6px 0 0;">' + r.name + '</div>' +
       '<div style="position:relative;height:' + totalH + 'px;border-left:1px solid #eee;">';
     for (var t2 = startHour; t2 <= endHour; t2 += 60) {
       html += '<div style="position:absolute;top:' + ((t2 - startHour) / 60 * H) +

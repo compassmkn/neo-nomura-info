@@ -124,7 +124,7 @@
     <div id="tableTimeline" style="overflow-x:auto;"></div>
   </div>
 <div class="card" data-tab="lodging">
-    <h2>宿泊先の割り振り</h2>
+    <h2>宿泊手配の進め方</h2>
 <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-lodging">（未設定）</b></p>
     <div data-edit-only="1" style="margin-top:10px;">
       <input type="text" id="managerInput-lodging" placeholder="責任者の名前">
@@ -138,22 +138,36 @@
   <h3 style="margin:0 0 8px;">宿泊の進め方</h3>
   <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging1" style="margin-top:3px;"><span>1. そのイベントにおける宿泊の責任者を入力</span></label>
   <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging2" style="margin-top:3px;"><span>2. あゆさん（LINE表示名：井上愛友(Ayu)）に拠点が使える期間を、すぐるさん（LINE表示名：スグル）にときわ本宅・ときわ2階が使える期間を確認する。（「何月何日から何日まで最大何人でお借りしたいです」みたいにLINEすればOK）</span></label>
+<div id="availForms"></div>
+<button id="saveAvail">使える期間を保存</button><div id="availMsg" class="msg"></div>
   <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging3" style="margin-top:3px;"><span>3. 拠点、ときわ本宅、ときわ2階が使えて、人数的に収まる場合は、割り振りを実施。ここで、お風呂は拠点とときわ本宅にしかないため、ときわ本宅とときわ2階は原則同性となるように注意。（このシステムでは割り振りを実行すると個別スケジュール、全体スケジュールに反映され、登録メールアドレスに通知されます）</span></label>
+<div><label style="margin-right:12px;"><input type="radio" name="lodgingOk" value="ok">拠点、ときわ2階、ときわ本宅だけで OK</label><label><input type="radio" name="lodgingOk" value="ng">NG</label></div>
+<p id="ngGuide" class="note" style="display:none;">NGの場合は4へ進んでください。</p>
+<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging4" style="margin-top:3px;"><span>4. 追加の宿泊施設が必要な場合、大人（上記2人に加えて、増田さん（LINE表示名：増田崇人）など）に相談の上、確保できればシステムに上限人数と合わせて追加し、割り振りを実施。</span></label>
+<div><input type="text" id="extraName" placeholder="追加施設の場所名"><div id="extraAvail"></div><input type="number" id="extraCapacity" placeholder="定員" min="1" style="width:80px;"><button id="saveExtra">追加施設を保存</button><div id="extraMsg" class="msg"></div></div>
   
   
 </div>
-    <p class="note">宿泊先と定員を入力してください。追加・変更したら保存してください。</p>
+    <div id="assignArea" style="display:none;">
+<div><label style="margin-right:12px;"><input type="radio" name="assignMode" value="auto" checked>自動で割り振る</label><label><input type="radio" name="assignMode" value="manual">手動で決める</label></div>
+<div id="autoArea">
+<p class="note">宿泊先と定員を入力してください。追加・変更したら保存してください。</p>
     <div id="facilityForms"></div>
     <button id="addFacility">宿泊先を追加</button>
     <button id="saveFacilities">宿泊先を保存</button>
     <p class="note">男女が同じ部屋にならないよう、宿泊する登録者全員を自動で割り振ります。</p>
     <button id="autoAssign">自動で割り振る</button>
     <div id="lodgingResult"></div>
-    <h3>手動修正</h3>
+    </div>
+<div id="manualArea" style="display:none;">
+<h3>手動修正</h3>
+<div id="manualErrors"></div>
     <div id="lodgingList"></div>
+</div>
+</div>
 <div style="background:#f4f8f4;border:1px solid #cfe0cf;border-radius:12px;padding:12px 14px;margin:10px 0;">
-<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging4" style="margin-top:3px;"><span>4. 追加の宿泊施設が必要な場合、大人（上記2人に加えて、増田さん（LINE表示名：増田崇人）など）に相談の上、確保できればシステムに上限人数と合わせて追加し、割り振りを実施。</span></label>
-<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging5" style="margin-top:3px;"><span>5. 下の宿泊表を「宿泊表をPDF化」からPDF化の上、野村統括グルラ、イベントグルラに共有</span></label>
+
+<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging5" style="margin-top:3px;"><span>5. 上の宿泊表を「宿泊表をPDF化」からPDF化の上、野村統括グルラ、イベントグルラに共有</span></label>
 <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging6" style="margin-top:3px;"><span>6. キャンセルが出たら対応してください。LINE等で人数変更を伝える。</span></label>
 </div>
 </div>
@@ -551,8 +565,99 @@ document.getElementById('lodgingPdfBtn').onclick = function () {
   window.print();
   document.body.classList.remove('print-lodging');
 };
+var PROGRESS = {};
+function availChecksHtml(name) {
+  var dates = (typeof CONFIG !== 'undefined' && CONFIG.lodgingDates) || [];
+  var cur = PROGRESS['avail_' + name] || '';
+  var sel = String(cur).split(',');
+  var h = '<div style="margin:6px 0;"><b>' + esc(name) + '</b> 使える期間: ';
+  dates.forEach(function (d) { h += '<label style="margin-right:8px;"><input type="checkbox" data-avail="' + esc(name) + '" value="' + esc(d) + '"' + (sel.indexOf(d) >= 0 ? ' checked' : '') + '>' + esc(d) + '</label>'; });
+  h += '<label><input type="checkbox" data-avail-none="' + esc(name) + '"' + (cur === '使えない' ? ' checked' : '') + '>使えない</label></div>';
+  return h;
+}
+function renderAvailForms() {
+  var el = document.getElementById('availForms');
+  if (el) el.innerHTML = ['拠点', 'ときわ2階', 'ときわ本宅'].map(availChecksHtml).join('');
+  var ex = document.getElementById('extraAvail');
+  if (ex) ex.innerHTML = availChecksHtml('追加施設');
+}
+function collectAvail(name) {
+  var none = document.querySelector('[data-avail-none="' + name + '"]');
+  if (none && none.checked) return '使えない';
+  var vals = [];
+  document.querySelectorAll('[data-avail="' + name + '"]:checked').forEach(function (cb) { vals.push(cb.value); });
+  return vals.join(',');
+}
+function updateAssignArea() {
+  var area = document.getElementById('assignArea');
+  if (!area) return;
+  var show = PROGRESS.lodgingOk === 'ok' || PROGRESS.extraSaved === '1' || PROGRESS.extraSaved === true;
+  area.style.display = show ? '' : 'none';
+  var ng = document.getElementById('ngGuide');
+  if (ng) ng.style.display = PROGRESS.lodgingOk === 'ng' ? '' : 'none';
+  document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) { r.checked = r.value === PROGRESS.lodgingOk; });
+  var mode = document.querySelector('input[name="assignMode"]:checked');
+  var manual = mode && mode.value === 'manual';
+  document.getElementById('autoArea').style.display = manual ? 'none' : '';
+  document.getElementById('manualArea').style.display = manual ? '' : 'none';
+  if (manual) renderManualErrors();
+}
+function renderManualErrors() {
+  var el = document.getElementById('manualErrors');
+  if (!el || typeof REGISTRATIONS === 'undefined') return;
+  var errs = [];
+  var byFac = {};
+  REGISTRATIONS.filter(function (r) { return !r.cancelled && r.lodging; }).forEach(function (r) { (byFac[r.lodging] = byFac[r.lodging] || []).push(r); });
+  (typeof FACILITIES !== 'undefined' ? FACILITIES : []).forEach(function (f) {
+    var list = byFac[f.name] || [];
+    if (f.capacity && list.length > f.capacity) errs.push(f.name + 'が定員超過です（' + list.length + '/' + f.capacity + '人）');
+    var g = {};
+    list.forEach(function (r) { if (r.gender) g[r.gender] = true; });
+    if (Object.keys(g).length > 1) errs.push(f.name + 'に異性が同室しています');
+  });
+  var tokiwa = (byFac['ときわ本宅'] || []).concat(byFac['ときわ2階'] || []);
+  var tg = {};
+  tokiwa.forEach(function (r) { if (r.gender) tg[r.gender] = true; });
+  if (Object.keys(tg).length > 1) errs.push('ときわ本宅とときわ2階に異性が含まれています');
+  el.innerHTML = errs.length ? '<div style="background:#fdecea;border:1px solid #f5c6cb;color:#b71c1c;border-radius:12px;padding:10px 12px;margin:8px 0;">' + errs.map(esc).join('<br>') + '</div>' : '';
+}
+document.getElementById('saveAvail').onclick = function () {
+  ['拠点', 'ときわ2階', 'ときわ本宅'].forEach(function (name) {
+    var v = collectAvail(name);
+    PROGRESS['avail_' + name] = v;
+    google.script.run.withFailureHandler(function (e) { document.getElementById('availMsg').textContent = 'エラー: ' + e.message; }).saveProgressValue(EVENT_ID, 'avail_' + name, v, PASSCODE);
+  });
+  document.getElementById('availMsg').textContent = '使える期間を保存しました。';
+};
+document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) {
+  r.onchange = function () {
+    PROGRESS.lodgingOk = r.value;
+    google.script.run.saveProgressValue(EVENT_ID, 'lodgingOk', r.value, PASSCODE);
+    updateAssignArea();
+  };
+});
+document.querySelectorAll('input[name="assignMode"]').forEach(function (r) { r.onchange = updateAssignArea; });
+document.getElementById('saveExtra').onclick = function () {
+  var name = document.getElementById('extraName').value.trim();
+  var cap = Number(document.getElementById('extraCapacity').value);
+  if (!name || !cap) { document.getElementById('extraMsg').textContent = '場所名と定員を入力してください。'; return; }
+  var list = (typeof FACILITIES !== 'undefined' ? FACILITIES.slice() : []).filter(function (f) { return f.name !== name; });
+  list.push({ name: name, capacity: cap });
+  google.script.run.withSuccessHandler(function () {
+    var v = collectAvail('追加施設');
+    PROGRESS['avail_' + name] = v;
+    PROGRESS.extraSaved = '1';
+    google.script.run.saveProgressValue(EVENT_ID, 'avail_' + name, v, PASSCODE);
+    google.script.run.saveProgressValue(EVENT_ID, 'extraSaved', '1', PASSCODE);
+    document.getElementById('extraMsg').textContent = '追加施設を保存しました。';
+    if (typeof loadFacilities === 'function') loadFacilities();
+    updateAssignArea();
+  }).withFailureHandler(function (e) { document.getElementById('extraMsg').textContent = 'エラー: ' + e.message; }).saveLodgingFacilities(list, PASSCODE);
+};
+if (window.MutationObserver) new MutationObserver(function () { renderManualErrors(); }).observe(document.getElementById('lodgingList'), { childList: true });
 function loadProgress() {
   google.script.run.withSuccessHandler(function (prog) {
+    PROGRESS = prog || {};
     document.querySelectorAll('[data-progress]').forEach(function (cb) {
       cb.checked = !!prog[cb.getAttribute('data-progress')];
       cb.onchange = function () {
@@ -560,6 +665,8 @@ function loadProgress() {
           .saveProgress(EVENT_ID, cb.getAttribute('data-progress'), cb.checked, PASSCODE);
       };
     });
+      renderAvailForms();
+    updateAssignArea();
   }).getProgress(EVENT_ID);
 }
 function loadRegistrations() {

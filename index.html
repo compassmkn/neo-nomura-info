@@ -68,7 +68,8 @@
   <div id="modeSelect" class="card">
     <h2 style="margin:0 0 8px;">参加者むけ</h2>
     <div id="registerEventList"><p class="note" style="margin:6px 0;">募集中のイベントを読み込み中…</p></div>
-    <button id="modeCancel" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベント参加をキャンセルする</button>
+    <div id="cancelEventList"></div>
+    <div id="changeEventList"></div>
     <button id="modeView" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベントの情報を確認する</button>
     <h2 style="margin:16px 0 8px;">管理者むけ</h2>
     <button id="modeEdit" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベントの情報を編集する</button>
@@ -94,6 +95,26 @@
     <label>名前</label><select id="cancelSelect"></select>
     <button class="save" id="cancelSubmit" style="background:#c62828;">キャンセルする</button>
     <div class="msg" id="msgCancel"></div>
+  </div>
+  <div id="changeArea" class="card" style="display:none;">
+    <h2>登録情報変更</h2>
+    <label>名前</label><select id="changeSelect"></select>
+    <label>登録時のメールアドレス（本人確認）</label><input id="changeConfirmEmail" type="email">
+    <p class="note">変更したい項目を直してリクエストしてください。管理側で承認されると反映されます。</p>
+    <label>メールアドレス</label><input id="changeEmail" type="email">
+    <label>性別</label>
+    <select id="changeGender"><option>男性</option><option>女性</option><option>その他</option><option>回答しない</option></select>
+    <label>所属大学</label>
+    <select id="changeUniversity"><option>大阪大学</option><option>愛媛大学</option><option>福山市立大学</option><option>そのほか</option></select>
+    <label>大学名（そのほかの場合）</label><input id="changeUniversityOther" type="text">
+    <label>学年</label>
+    <select id="changeGrade"><option>B1</option><option>B2</option><option>B3</option><option>B4</option><option>M1</option><option>M2</option><option>教員</option></select>
+    <label>活動参加日</label><div id="changeActivity"></div>
+    <label>宿泊日</label><div id="changeLodging"></div>
+    <label>交通ルートの変更希望（自由入力）</label><textarea id="changeFreeRoute" rows="2"></textarea>
+    <label>その他、変更希望があれば</label><textarea id="changeNote" rows="2"></textarea>
+    <button class="save" id="changeSubmit">変更をリクエストする</button>
+    <div class="msg" id="msgChange"></div>
   </div>
   <h2 id="eventNameHeader" style="display:none;font-size:22px;margin:8px 0 12px;"></h2>
   <div id="tabs" style="display:none;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
@@ -297,6 +318,11 @@
     <button class="save" onclick="saveAdditionsUI()">追加事項を保存</button>
     <div class="msg" id="msgSchedule"></div>
     </div>
+  </div>
+  <div class="card" data-tab="edit">
+    <h2>登録情報変更リクエスト</h2>
+    <p class="note">参加者からの変更リクエストを承認・不承認します。承認すると登録情報に反映され、各局のタブにアラートが出ます。</p>
+    <div id="changeReqList"></div>
   </div>
   <div class="card" data-tab="edit">
     <h2>登録情報修正</h2>
@@ -606,6 +632,7 @@ function loadRegistrations() {
     if (typeof renderCancelAlert === 'function') renderCancelAlert();
     list = list.filter(function (r) { return !r.cancelled; });
     REGISTRATIONS = list;
+    if (typeof renderChangeReqAdmin === 'function' && CHANGE_REQUESTS.length) { renderChangeReqAdmin(); renderBureauAlerts(); }
     var opts = list.length
       ? list.map(function (r) {
           return '<option value="' + r.id + '">' + r.name + '（' + r.university + '・' + r.grade + '）</option>';
@@ -1065,6 +1092,7 @@ function selectEvent(id, name) {
     location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID;
   loadRegistrations();
   loadAdminConfig();
+  loadChangeRequests();
   if (!EDIT_MODE) {
     ['edit'].forEach(function (tab) {
       var b = document.querySelector('[data-tab-btn="' + tab + '"]');
@@ -1084,15 +1112,58 @@ function selectEvent(id, name) {
 document.getElementById('topTitle').onclick = function () {
   location.href = 'index.html';
 };
-document.getElementById('modeCancel').onclick = function () {
-  CANCEL_MODE = true; EDIT_MODE = false; applyMode();
-};
+// 終了済みイベントは最新の1つだけ表示し、古いものは非表示にする
+function filterEndedEvents(events, isEnded) {
+  var lastEnded = -1;
+  (events || []).forEach(function (e, i) { if (isEnded(e)) lastEnded = i; });
+  return (events || []).filter(function (e, i) { return !isEnded(e) || i === lastEnded; });
+}
+function registerEnded(e) {
+  return !!(e.recruitDeadline &&
+    new Date(e.recruitDeadline + ':00+09:00').getTime() < Date.now());
+}
+// キャンセル期限は活動初日の前日（初日当日0時から終了）
+function cancelEnded(e) {
+  return !!(e.firstActivityDate &&
+    new Date(e.firstActivityDate + 'T00:00:00+09:00').getTime() <= Date.now());
+}
+function renderCancelEvents(events) {
+  var box = document.getElementById('cancelEventList');
+  if (!box) return;
+  box.innerHTML = '';
+  filterEndedEvents(events, cancelEnded).forEach(function (e) {
+    var ended = cancelEnded(e);
+    var status;
+    if (ended) status = 'キャンセル期間終了済み';
+    else if (e.firstActivityDate) {
+      var d = new Date(e.firstActivityDate + 'T00:00:00+09:00');
+      d.setDate(d.getDate() - 1);
+      status = 'キャンセル受付中（期限：' + (d.getMonth() + 1) + '/' + d.getDate() + '）';
+    } else status = 'キャンセル受付中';
+    var btn = document.createElement('button');
+    btn.style.cssText = 'font-size:16px;padding:12px 20px;display:block;margin:6px 0;text-align:left;';
+    btn.textContent = e.name + 'のキャンセル（' + status + '）';
+    if (ended) {
+      btn.disabled = true;
+      btn.style.opacity = '0.55';
+    } else {
+      btn.onclick = function () {
+        CANCEL_MODE = true; EDIT_MODE = false;
+        document.getElementById('modeSelect').style.display = 'none';
+        var h = document.querySelector('#cancelArea h2');
+        if (h) h.textContent = e.name + 'のキャンセル';
+        selectEvent(e.id, e.name);
+      };
+    }
+    box.appendChild(btn);
+  });
+}
 // トップの参加者むけ：イベントごとに「○○の参加を登録」＋募集ステータス
 function renderRegisterEvents(events) {
   var box = document.getElementById('registerEventList');
   if (!box) return;
   box.innerHTML = '';
-  (events || []).forEach(function (e) {
+  filterEndedEvents(events, registerEnded).forEach(function (e) {
     var deadline = e.recruitDeadline || '';
     var ended = deadline && new Date(deadline + ':00+09:00').getTime() < Date.now();
     var status;
@@ -1122,12 +1193,226 @@ function renderRegisterEvents(events) {
 }
 try {
   var cachedEvents = localStorage.getItem('neoEvents');
-  if (cachedEvents) renderRegisterEvents(JSON.parse(cachedEvents));
+  if (cachedEvents) { var ce = JSON.parse(cachedEvents); renderRegisterEvents(ce); renderCancelEvents(ce); renderChangeEvents(ce); }
 } catch (e) {}
 google.script.run.withSuccessHandler(function (events) {
   try { localStorage.setItem('neoEvents', JSON.stringify(events)); } catch (e) {}
   renderRegisterEvents(events);
+  renderCancelEvents(events);
+  renderChangeEvents(events);
 }).getEvents();
+// 登録情報変更リクエスト（参加者むけ）
+var CHANGE_EVENT_ID = '';
+var CHANGE_REGS = [];
+var CHANGE_CONFIG = null;
+function renderChangeEvents(events) {
+  var box = document.getElementById('changeEventList');
+  if (!box) return;
+  box.innerHTML = '';
+  filterEndedEvents(events, cancelEnded).forEach(function (e) {
+    var ended = cancelEnded(e);
+    var status;
+    if (ended) status = '変更期間終了済み';
+    else if (e.firstActivityDate) {
+      var d = new Date(e.firstActivityDate + 'T00:00:00+09:00');
+      d.setDate(d.getDate() - 1);
+      status = '受付中（期限：' + (d.getMonth() + 1) + '/' + d.getDate() + '）';
+    } else status = '受付中';
+    var btn = document.createElement('button');
+    btn.style.cssText = 'font-size:16px;padding:12px 20px;display:block;margin:6px 0;text-align:left;';
+    btn.textContent = e.name + 'の登録情報変更（' + status + '）';
+    if (ended) { btn.disabled = true; btn.style.opacity = '0.55'; }
+    else btn.onclick = function () { openChangeForm(e); };
+    box.appendChild(btn);
+  });
+}
+function openChangeForm(e) {
+  CHANGE_EVENT_ID = e.id;
+  document.getElementById('modeSelect').style.display = 'none';
+  document.getElementById('changeArea').style.display = '';
+  document.querySelector('#changeArea h2').textContent = e.name + 'の登録情報変更';
+  google.script.run.withSuccessHandler(function (list) {
+    CHANGE_REGS = list.filter(function (r) { return !r.cancelled; });
+    var sel = document.getElementById('changeSelect');
+    sel.innerHTML = CHANGE_REGS.length
+      ? CHANGE_REGS.map(function (r) {
+          return '<option value="' + r.id + '">' + r.name + '（' + r.university + '・' + r.grade + '）</option>';
+        }).join('')
+      : '<option value="">登録者はまだいません</option>';
+    sel.onchange = fillChangeForm;
+    fillChangeForm();
+  }).getRegistrations(e.id);
+  google.script.run.withSuccessHandler(function (config) {
+    CHANGE_CONFIG = config;
+    fillChangeForm();
+  }).getAdminConfig(e.id);
+}
+function currentChangeReg() {
+  var id = document.getElementById('changeSelect').value;
+  return CHANGE_REGS.filter(function (r) { return r.id === id; })[0] || null;
+}
+function dateCheckboxes(elId, candidates, selectedCsv) {
+  var selected = (selectedCsv || '').split(', ').filter(function (d) { return d; });
+  document.getElementById(elId).innerHTML = (candidates || []).map(function (d) {
+    var p = d.split('-');
+    return '<label style="display:inline-block;margin-right:12px;"><input type="checkbox" value="' + d + '"' +
+      (selected.indexOf(d) >= 0 ? ' checked' : '') + '> ' + (+p[1]) + '/' + (+p[2]) + '</label>';
+  }).join('') || '<span class="note">候補がありません</span>';
+}
+function checkedDates(elId) {
+  return Array.prototype.map.call(
+    document.querySelectorAll('#' + elId + ' input:checked'),
+    function (c) { return c.value; });
+}
+function fillChangeForm() {
+  var r = currentChangeReg();
+  if (!r) return;
+  document.getElementById('changeEmail').value = r.email || '';
+  document.getElementById('changeGender').value = r.gender || '男性';
+  document.getElementById('changeUniversity').value = r.university || '大阪大学';
+  document.getElementById('changeUniversityOther').value = r.universityOther || '';
+  document.getElementById('changeGrade').value = r.grade || 'B1';
+  document.getElementById('changeFreeRoute').value = r.freeRoute || '';
+  if (CHANGE_CONFIG) {
+    dateCheckboxes('changeActivity', CHANGE_CONFIG.activityDates, r.activityDates);
+    dateCheckboxes('changeLodging', CHANGE_CONFIG.lodgingDates, r.lodgingDates);
+  }
+}
+document.getElementById('changeSubmit').onclick = function () {
+  var r = currentChangeReg();
+  var msg = document.getElementById('msgChange');
+  if (!r) return;
+  var changes = {
+    email: document.getElementById('changeEmail').value.trim(),
+    gender: document.getElementById('changeGender').value,
+    university: document.getElementById('changeUniversity').value,
+    universityOther: document.getElementById('changeUniversityOther').value.trim(),
+    grade: document.getElementById('changeGrade').value,
+    activityDates: checkedDates('changeActivity'),
+    lodgingDates: checkedDates('changeLodging'),
+    freeRoute: document.getElementById('changeFreeRoute').value.trim(),
+    note: document.getElementById('changeNote').value.trim()
+  };
+  google.script.run
+    .withSuccessHandler(function () {
+      document.getElementById('changeArea').innerHTML =
+        '<h2>変更リクエストを受け付けました</h2><p>管理側で承認されると登録情報に反映されます。</p>';
+    })
+    .withFailureHandler(function (e) { msg.textContent = 'エラー: ' + e.message; })
+    .submitChangeRequest(CHANGE_EVENT_ID, r.id,
+      document.getElementById('changeConfirmEmail').value, changes);
+};
+
+// 変更リクエストの管理側表示と各局アラート
+var CHANGE_REQUESTS = [];
+var BUREAUS = [
+  ['participants', '参加者'], ['lodging', '宿泊'], ['transport', '交通'],
+  ['bath', 'お風呂'], ['help', 'お手伝い'], ['localTransport', '現地交通']
+];
+function changeDiffText(req) {
+  var r = (typeof REGISTRATIONS !== 'undefined' ? REGISTRATIONS : [])
+    .filter(function (x) { return x.id === req.regId; })[0];
+  var c = req.changes || {};
+  var labels = { email: 'メール', gender: '性別', university: '大学', universityOther: '大学名',
+    grade: '学年', freeRoute: '交通（自由入力）', note: 'その他希望' };
+  var parts = [];
+  Object.keys(labels).forEach(function (k) {
+    if (c[k] == null || c[k] === '') return;
+    var before = r ? String(r[k] || '') : '';
+    if (before !== String(c[k])) parts.push(labels[k] + '：' + (before || '（なし）') + ' → ' + c[k]);
+  });
+  [['activityDates', '活動参加日'], ['lodgingDates', '宿泊日']].forEach(function (pair) {
+    if (!c[pair[0]]) return;
+    var after = c[pair[0]].join(', ');
+    var before = r ? String(r[pair[0]] || '') : '';
+    if (before !== after) parts.push(pair[1] + '：' + (before || '（なし）') + ' → ' + (after || '（なし）'));
+  });
+  return parts.length ? parts.join('／') : '（変更内容は申請時の値のまま）';
+}
+function loadChangeRequests() {
+  if (!EVENT_ID) return;
+  google.script.run.withSuccessHandler(function (list) {
+    CHANGE_REQUESTS = list || [];
+    renderChangeReqAdmin();
+    renderBureauAlerts();
+  }).getChangeRequests(EVENT_ID);
+}
+function renderChangeReqAdmin() {
+  var box = document.getElementById('changeReqList');
+  if (!box) return;
+  if (!CHANGE_REQUESTS.length) {
+    box.innerHTML = '<p class="note">変更リクエストはまだありません。</p>';
+    return;
+  }
+  box.innerHTML = '';
+  CHANGE_REQUESTS.slice().reverse().forEach(function (req) {
+    var div = document.createElement('div');
+    div.style.cssText = 'border:1px solid #ddd;border-radius:10px;padding:12px;margin:10px 0;';
+    var ackText = BUREAUS.map(function (b) {
+      return b[1] + (req.ack && req.ack[b[0]] ? '✓' : '…');
+    }).join(' ');
+    div.innerHTML = '<b></b> <span class="note"></span><div style="margin:6px 0;"></div>' +
+      '<div class="note">各局対応：' + ackText + '</div>';
+    div.querySelector('b').textContent = req.name + '（' + req.status + '）';
+    div.querySelector('span').textContent = req.createdAt;
+    div.querySelector('div').textContent = changeDiffText(req);
+    if (req.status === '申請中') {
+      [['承認する', true, '#4c7a45'], ['不承認', false, '#b03a3a']].forEach(function (cfg) {
+        var btn = document.createElement('button');
+        btn.textContent = cfg[0];
+        btn.style.cssText = 'margin:8px 8px 0 0;padding:10px 18px;font-size:15px;font-weight:bold;color:#fff;border:none;border-radius:8px;background:' + cfg[2] + ';';
+        btn.onclick = function () {
+          if (!confirm(req.name + ' さんの変更リクエストを' + (cfg[1] ? '承認' : '不承認') + 'しますか？')) return;
+          google.script.run
+            .withSuccessHandler(function () { loadChangeRequests(); loadRegistrations(); })
+            .withFailureHandler(function (e) { alert('エラー: ' + e.message); })
+            .decideChangeRequest(req.id, cfg[1], PASSCODE);
+        };
+        div.appendChild(btn);
+      });
+    }
+    box.appendChild(div);
+  });
+}
+function renderBureauAlerts() {
+  document.querySelectorAll('.changeAlert').forEach(function (el) { el.remove(); });
+  var approved = CHANGE_REQUESTS.filter(function (r) { return r.status === '承認'; });
+  BUREAUS.forEach(function (b) {
+    var pending = approved.filter(function (r) { return !(r.ack && r.ack[b[0]]); });
+    if (!pending.length) return;
+    var card = document.querySelector('[data-tab="' + b[0] + '"]');
+    if (!card) return;
+    var div = document.createElement('div');
+    div.className = 'changeAlert';
+    div.style.cssText = 'background:#fff3e0;border:2px solid #e65100;color:#6d2c00;border-radius:10px;padding:12px;margin-bottom:12px;';
+    var title = document.createElement('div');
+    title.style.fontWeight = 'bold';
+    title.textContent = '⚠ 登録情報の変更があります（' + b[1] + 'の対応待ち ' + pending.length + '件）';
+    div.appendChild(title);
+    pending.forEach(function (req) {
+      var row = document.createElement('div');
+      row.style.marginTop = '8px';
+      row.textContent = req.name + '：' + changeDiffText(req);
+      if (EDIT_MODE) {
+        var btn = document.createElement('button');
+        btn.textContent = '対応済みにする';
+        btn.style.cssText = 'margin-left:10px;padding:6px 14px;font-size:14px;font-weight:bold;';
+        btn.onclick = function () {
+          google.script.run
+            .withSuccessHandler(function () { loadChangeRequests(); })
+            .withFailureHandler(function (e) { alert('エラー: ' + e.message); })
+            .ackChangeRequest(req.id, b[0], PASSCODE);
+        };
+        row.appendChild(btn);
+      }
+      div.appendChild(row);
+    });
+    card.parentNode.insertBefore(div, card);
+    div.setAttribute('data-tab', b[0]);
+    if (typeof showTab === 'function' && window.CURRENT_TAB) showTab(window.CURRENT_TAB);
+  });
+}
+
 document.getElementById('modeView').onclick = function () {
   EDIT_MODE = false; applyMode();
 };
@@ -1215,6 +1500,7 @@ document.getElementById('changePass').onclick = function () {
 
 // タブ切り替え
 function showTab(tab) {
+  window.CURRENT_TAB = tab;
   document.querySelectorAll('[data-tab]').forEach(function (el) {
     var show = el.getAttribute('data-tab') === tab;
     if (show && !EDIT_MODE && el.hasAttribute('data-edit-only')) show = false;
@@ -1731,41 +2017,3 @@ google.script.run.withSuccessHandler(function (config) {
 </script>
 </body>
 </html>
-
-<script>
-(function(){
-var TEACHERS=[{key:'kawabata',name:'川端先生',means:'川端先生号',univ:'大阪大学'},{key:'tamashiro',name:'玉城先生',means:'玉城先生号',univ:'大阪大学'},{key:'miyamae',name:'宮前先生',means:'宮前先生号',univ:'福山市立大学'},{key:'matsumura',name:'松村先生',means:'愛大バス',univ:'愛媛大学'}];
-var PLACES=['千里中央','大阪','福山','今治','松山市駅','JR松山駅','愛大正門','卯之町駅','卯之町営業所','野村','桂川渓谷'];
-function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function head(n,text){return '<label data-edit-only="1" style="display:block;font-weight:bold;margin-bottom:10px"><input type="checkbox" data-progress="traffic'+n+'"> '+text+'</label>';}
-function card(n,text,inner){var d=document.createElement('div');d.className='card';d.setAttribute('data-tab','transport');d.setAttribute('data-edit-only','1');d.innerHTML=head(n,text)+inner;return d;}
-var manager=document.getElementById('manager-transport');var table=document.getElementById('tableTransport');if(!manager||!table||document.querySelector('[data-progress="traffic1"]'))return;
-var card1=manager.closest('.card');var card5=table.closest('.card');
-card1.insertAdjacentHTML('afterbegin',head(1,'1. そのイベントにおける交通の責任者を入力'));
-var dl=document.createElement('datalist');dl.id='teacherPlaceList';dl.innerHTML=PLACES.map(function(p){return '<option value="'+p+'">';}).join('');document.body.appendChild(dl);
-var teacherHtml='';var lastUniv='';TEACHERS.forEach(function(t){if(t.univ!==lastUniv){teacherHtml+='<h3>'+t.univ+'</h3>';lastUniv=t.univ;}var label=t.key==='matsumura'?'愛大バスが使用できる区間、時間、定員を入力':'車が使用できる区間、時間、定員を入力';teacherHtml+='<div class="teacher-block" data-teacher="'+t.key+'" style="border:1px solid #ddd;border-radius:8px;padding:10px;margin-bottom:10px"><b>'+t.name+'（'+t.means+'）</b><div><label><input type="radio" name="join-'+t.key+'" value="1">参加する</label> <label><input type="radio" name="join-'+t.key+'" value="0" checked>参加しない</label></div><div class="teacher-segs" style="display:none"><p class="note">'+label+'</p><div class="seg-rows"></div><button type="button" class="seg-add">区間を追加</button></div></div>';});
-var card2=card(2,'2. 先生方の移動予定を把握する（新システムでは、参加者として先生方も登録してもらう）',teacherHtml+'<button type="button" class="save" id="teacherSaveBtn">先生方の移動予定を保存</button><div class="msg" id="teacherMsg"></div>');
-var card3=card(3,'3. 2.を反映して、事前入力の交通、および希望発着時刻と照合し、先生の車や愛大バスに変更できそうな区間は変更（変更すると全体・個人のスケジュールに反映され、登録メールアドレスに通知されます）','<button type="button" class="save" id="proposeBtn">自動で変更する</button><div id="proposeResult" style="margin-top:10px"></div>');
-var card4=card(4,'4. 事前と3.までの内容で問題ないかの確認を行う。ここで、「松山市駅」と「愛大正門」「JR松山駅」間は最低45分以上、「卯之町駅」および「卯之町営業所」の公共交通機関（先生の車や愛大バスを除く）の乗り継ぎは最低15分以上確保できているかも確認する。エラーがあれば修正','<button type="button" class="save" id="checkTransportBtn">自動で確認する</button><div id="checkResult" style="margin-top:10px"></div>');
-card5.insertAdjacentHTML('afterbegin',head(5,'5. 自動的に交通表が作成される'));
-var card6=card(6,'6. PDF化されたものを統括グルラとイベントグルラへ共有','');
-card1.after(card2);card2.after(card3);card3.after(card4);card5.after(card6);
-var exportBtn=card5.querySelector('[data-export="tableTransport"]');if(exportBtn){exportBtn.removeAttribute('data-export');exportBtn.id='transportPdfBtn';exportBtn.textContent='交通表をPDF化';}
-
-function segRow(s){s=s||{};var d=document.createElement('div');d.className='seg-row';d.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px';d.innerHTML='<input type="date" class="s-date" value="'+esc(s.date||'')+'"><input class="s-from" list="teacherPlaceList" placeholder="出発地" value="'+esc(s.from||'')+'"><input class="s-to" list="teacherPlaceList" placeholder="到着地" value="'+esc(s.to||'')+'"><input type="time" class="s-dep" value="'+esc(s.dep||'')+'"><input type="time" class="s-arr" value="'+esc(s.arr||'')+'"><input type="number" class="s-cap" placeholder="定員" min="0" value="'+esc(s.capacity==null?'':s.capacity)+'" style="width:70px"><button type="button" class="seg-del">削除</button>';d.querySelector('.seg-del').onclick=function(){d.remove();};return d;}
-document.querySelectorAll('.teacher-block').forEach(function(block){var rows=block.querySelector('.seg-rows');rows.appendChild(segRow());block.querySelector('.seg-add').onclick=function(){rows.appendChild(segRow());};block.querySelectorAll('input[type="radio"]').forEach(function(r){r.onchange=function(){block.querySelector('.teacher-segs').style.display=block.querySelector('input[value="1"]').checked?'':'none';};});});
-function collectTeachers(){var data={};TEACHERS.forEach(function(t){var block=document.querySelector('[data-teacher="'+t.key+'"]');var segs=[];block.querySelectorAll('.seg-row').forEach(function(row){var s={date:row.querySelector('.s-date').value,from:row.querySelector('.s-from').value.trim(),to:row.querySelector('.s-to').value.trim(),dep:row.querySelector('.s-dep').value,arr:row.querySelector('.s-arr').value,capacity:Number(row.querySelector('.s-cap').value)||0};if(s.date||s.from||s.to||s.dep||s.arr)segs.push(s);});data[t.key]={join:block.querySelector('input[value="1"]').checked,segments:segs};});return data;}
-function restoreTeachers(data){if(!data)return;TEACHERS.forEach(function(t){var e=data[t.key]||{};var block=document.querySelector('[data-teacher="'+t.key+'"]');block.querySelector('input[value="1"]').checked=!!e.join;block.querySelector('input[value="0"]').checked=!e.join;block.querySelector('.teacher-segs').style.display=e.join?'':'none';var rows=block.querySelector('.seg-rows');rows.innerHTML='';var segs=(e.segments&&e.segments.length)?e.segments:[{}];segs.forEach(function(s){rows.appendChild(segRow(s));});});}
-document.getElementById('teacherSaveBtn').onclick=function(){var msg=document.getElementById('teacherMsg');msg.textContent='保存中…';google.script.run.withSuccessHandler(function(){msg.textContent='保存しました';}).withFailureHandler(function(e){msg.textContent='エラー: '+e.message;}).saveProgressValue(EVENT_ID,'teacherTransport',JSON.stringify(collectTeachers()),PASSCODE);};
-var candidates=[];
-document.getElementById('proposeBtn').onclick=function(){var box=document.getElementById('proposeResult');box.textContent='候補を出しています…';google.script.run.withSuccessHandler(function(res){candidates=(res&&res.candidates)||[];if(!candidates.length){box.innerHTML='<p>変更候補はありませんでした</p>';return;}var h='<table><tr><th></th><th>名前</th><th>現在の区間</th><th>変更後</th><th>定員の残り</th></tr>';candidates.forEach(function(c,i){var cur=c.current.means+' '+c.current.from+' '+c.current.dep+'→'+c.current.to+' '+c.current.arr;var next=c.means+' '+c.seg.from+' '+c.seg.dep+'→'+c.seg.to+' '+c.seg.arr+'（'+c.seg.date+'）';h+='<tr><td><input type="checkbox" class="cand" data-i="'+i+'" '+(c.selectable?'checked':'disabled')+'></td><td>'+esc(c.name)+'</td><td>'+esc(cur)+'</td><td>'+esc(next)+'</td><td>'+c.remaining+(c.selectable?'':'<br>定員超過のため選択不可')+'</td></tr>';});h+='</table><button type="button" class="save" id="applyBtn">選択した変更を確定する</button><div id="applyResult"></div>';box.innerHTML=h;document.getElementById('applyBtn').onclick=applySelected;}).withFailureHandler(function(e){box.textContent='エラー: '+e.message;}).proposeTransportChanges(EVENT_ID,PASSCODE);};
-function applySelected(){var selected=[];document.querySelectorAll('.cand:checked').forEach(function(cb){selected.push(candidates[Number(cb.getAttribute('data-i'))]);});var box=document.getElementById('applyResult');box.textContent='変更しています…';google.script.run.withSuccessHandler(function(res){var h='';(res.changed||[]).forEach(function(x){h+='<p>変更しました：'+esc(x.name)+' '+esc(x.from)+' → '+esc(x.to)+'</p>';});(res.skipped||[]).forEach(function(x){h+='<p>変更しませんでした：'+esc(x.name)+'（'+esc(x.reason)+'）</p>';});box.innerHTML=h||'<p>変更はありませんでした</p>';if(typeof loadRegistrations==='function')loadRegistrations();else if(typeof renderTables==='function'){google.script.run.withSuccessHandler(function(r){window.REGS=r;renderTables();}).getRegistrations(EVENT_ID);}}).withFailureHandler(function(e){box.textContent='エラー: '+e.message;}).applyTransportChanges(EVENT_ID,selected,PASSCODE);}
-document.getElementById('checkTransportBtn').onclick=function(){var box=document.getElementById('checkResult');box.textContent='確認しています…';google.script.run.withSuccessHandler(function(res){var errs=(res&&res.errors)||[];box.innerHTML=errs.length?'<ul>'+errs.map(function(e){return '<li>'+esc(e)+'</li>';}).join('')+'</ul>':'<p>問題ありませんでした</p>';}).withFailureHandler(function(e){box.textContent='エラー: '+e.message;}).checkTransport(EVENT_ID,PASSCODE);};
-var pdfBtn=document.getElementById('transportPdfBtn');if(pdfBtn)pdfBtn.onclick=function(){pdfBtn.disabled=true;google.script.run.withSuccessHandler(function(res){pdfBtn.disabled=false;var bin=atob(res.base64);var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=res.filename;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);}).withFailureHandler(function(e){pdfBtn.disabled=false;alert('エラー: '+e.message);}).getTransportPdf(EVENT_ID);};
-document.querySelectorAll('[data-progress^="traffic"]').forEach(function(cb){cb.addEventListener('change',function(){if(window.EVENT_ID)google.script.run.saveProgress(EVENT_ID,cb.getAttribute('data-progress'),cb.checked,PASSCODE);});});
-var lastEvent='',lastTeacher='';setInterval(function(){if(!window.EVENT_ID)return;var prog=(typeof PROGRESS!=='undefined')?PROGRESS:null;if(prog&&prog.teacherTransport&&prog.teacherTransport!==lastTeacher){lastTeacher=prog.teacherTransport;try{restoreTeachers(JSON.parse(lastTeacher));}catch(e){}}
-if(EVENT_ID!==lastEvent){lastEvent=EVENT_ID;google.script.run.withSuccessHandler(function(p){p=p||{};document.querySelectorAll('[data-progress^="traffic"]').forEach(function(cb){cb.checked=!!p[cb.getAttribute('data-progress')];});if(p.teacherTransport){lastTeacher=p.teacherTransport;try{restoreTeachers(JSON.parse(p.teacherTransport));}catch(e){}}}).getProgress(EVENT_ID);}},1000);
-})();
-</script>
-<!-- traffic1 traffic2 traffic3 traffic4 traffic5 traffic6 teacherTransport proposeTransportChanges applyTransportChanges checkTransport getTransportPdf -->
-<script>document.querySelectorAll('.card[data-tab="transport"][data-edit-only="1"]').forEach(function(c){c.style.display='none';});</script>

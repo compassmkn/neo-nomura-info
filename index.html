@@ -52,7 +52,7 @@
   div { overflow: visible !important; }
 }
 #tabs button { font-size:16px; padding:12px 16px; }
-</style>
+@media print { body.print-lodging h1, body.print-lodging .card { display: none !important; } body.print-lodging #lodgingTableCard { display: block !important; } } </style>
 </head>
 <body>
 <div class="wrap">
@@ -124,21 +124,23 @@
     <div id="tableTimeline" style="overflow-x:auto;"></div>
   </div>
 <div class="card" data-tab="lodging">
-    <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-lodging">（未設定）</b></p>
+    <h2>宿泊先の割り振り</h2>
+<p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-lodging">（未設定）</b></p>
     <div data-edit-only="1" style="margin-top:10px;">
       <input type="text" id="managerInput-lodging" placeholder="責任者の名前">
       <button class="save" data-manager-save="lodging">責任者を設定</button>
     </div>
-  </div>
-<div class="card" data-tab="lodging" data-edit-only="1">
-    <h2>宿泊先の割り振り</h2>
+
+<div data-edit-only="1">
+<div id="cancelAlert"></div>
+  
 <div id="lodgingGuide" style="background:#f4f8f4;border:1px solid #cfe0cf;border-radius:12px;padding:12px 14px;margin:10px 0;">
   <h3 style="margin:0 0 8px;">宿泊の進め方</h3>
   <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging1" style="margin-top:3px;"><span>1. そのイベントにおける宿泊の責任者を入力</span></label>
   <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging2" style="margin-top:3px;"><span>2. あゆさん（LINE表示名：井上愛友(Ayu)）に拠点が使える期間を、すぐるさん（LINE表示名：スグル）にときわ本宅・ときわ2階が使える期間を確認する。（「何月何日から何日まで最大何人でお借りしたいです」みたいにLINEすればOK）</span></label>
   <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging3" style="margin-top:3px;"><span>3. 拠点、ときわ本宅、ときわ2階が使えて、人数的に収まる場合は、割り振りを実施。ここで、お風呂は拠点とときわ本宅にしかないため、ときわ本宅とときわ2階は原則同性となるように注意。（このシステムでは割り振りを実行すると個別スケジュール、全体スケジュールに反映され、登録メールアドレスに通知されます）</span></label>
-  <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging4" style="margin-top:3px;"><span>4. 追加の宿泊施設が必要な場合、大人（上記2人に加えて、増田さん（LINE表示名：増田崇人）などに相談）の上、確保できればシステムに上限人数と合わせて追加し、割り振りを実施。</span></label>
-  <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging5" style="margin-top:3px;"><span>5. 宿泊表をPDF化の上（編集用画面ではなく確認用画面からPDF化してね）、野村統括グルラ、イベントグルラに共有</span></label>
+  
+  
 </div>
     <p class="note">宿泊先と定員を入力してください。追加・変更したら保存してください。</p>
     <div id="facilityForms"></div>
@@ -149,6 +151,12 @@
     <div id="lodgingResult"></div>
     <h3>手動修正</h3>
     <div id="lodgingList"></div>
+<div style="background:#f4f8f4;border:1px solid #cfe0cf;border-radius:12px;padding:12px 14px;margin:10px 0;">
+<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging4" style="margin-top:3px;"><span>4. 追加の宿泊施設が必要な場合、大人（上記2人に加えて、増田さん（LINE表示名：増田崇人）など）に相談の上、確保できればシステムに上限人数と合わせて追加し、割り振りを実施。</span></label>
+<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging5" style="margin-top:3px;"><span>5. 下の宿泊表を「宿泊表をPDF化」からPDF化の上、野村統括グルラ、イベントグルラに共有</span></label>
+<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging6" style="margin-top:3px;"><span>6. キャンセルが出たら対応してください。LINE等で人数変更を伝える。</span></label>
+</div>
+</div>
   </div>
 
   <div class="card" data-tab="participants">
@@ -156,9 +164,10 @@
     <button class="exportBtn">スプレッドシートに出力（共有用）</button><div class="msg exportMsg"></div>
     <div id="tableParticipants" style="overflow-x:auto;"></div>
   </div>
-  <div class="card" data-tab="lodging">
+  <div class="card" data-tab="lodging" id="lodgingTableCard">
     <h2>宿泊表</h2>
-    <button class="exportBtn">スプレッドシートに出力（共有用）</button><div class="msg exportMsg"></div>
+<button id="lodgingPdfBtn">宿泊表をPDF化</button>
+  
     <div id="tableLodging" style="overflow-x:auto;"></div>
   </div>
     <div class="card" data-tab="transport">
@@ -529,6 +538,19 @@ function saveRoutesUI() {
 }
 
 var REGISTRATIONS = [];
+function renderCancelAlert() {
+  var el = document.getElementById('cancelAlert');
+  if (!el) return;
+  if (!CANCELLED.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div style="background:#fdecea;border:1px solid #f5c6cb;color:#b71c1c;border-radius:12px;padding:12px 14px;margin:10px 0;font-weight:bold;">⚠️ キャンセル者: ' +
+    CANCELLED.map(function (r) { return esc(r.name); }).join('、') +
+    '<br>宿泊先や人数の変更を、LINE等で関係者に伝えてください。</div>';
+}
+document.getElementById('lodgingPdfBtn').onclick = function () {
+  document.body.classList.add('print-lodging');
+  window.print();
+  document.body.classList.remove('print-lodging');
+};
 function loadProgress() {
   google.script.run.withSuccessHandler(function (prog) {
     document.querySelectorAll('[data-progress]').forEach(function (cb) {
@@ -543,7 +565,7 @@ function loadProgress() {
 function loadRegistrations() {
   if (typeof loadProgress === 'function') loadProgress();
   google.script.run.withSuccessHandler(function (list) {
-    CANCELLED = list.filter(function (r) { return r.cancelled; });
+    CANCELLED = list.filter(function (r) { return r.cancelled; }); renderCancelAlert();
     list = list.filter(function (r) { return !r.cancelled; });
     REGISTRATIONS = list;
     var opts = list.length

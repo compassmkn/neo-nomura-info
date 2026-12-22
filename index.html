@@ -102,8 +102,8 @@
     <button data-tab-btn="edit">登録情報修正</button>
   </div>
 
-  <div class="card" data-tab="basic">
-    <h2>活動参加日の候補</h2>
+  <div class="card" data-tab="participants" data-edit-only="1">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:bold;cursor:pointer;"><input type="checkbox" data-progress="participants1" style="margin-top:3px;width:20px;height:20px;flex:none;"><span>1. 活動参加日の候補を設定する</span></label>
     <p class="note">カレンダーで日付をクリックして選択／解除し、保存してください。</p>
     <div id="calActivity"></div>
     <p class="note" id="selActivity"></p>
@@ -111,8 +111,8 @@
     <div class="msg" id="msgActivity"></div>
   </div>
 
-  <div class="card" data-tab="basic">
-    <h2>宿泊日の候補（泊まる日）</h2>
+  <div class="card" data-tab="participants" data-edit-only="1">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:bold;cursor:pointer;"><input type="checkbox" data-progress="participants2" style="margin-top:3px;width:20px;height:20px;flex:none;"><span>2. 宿泊日の候補を設定する</span></label>
     <p class="note">泊まる日をカレンダーで選択してください。利用者画面では「1/29→1/30泊」のように翌日までの範囲で表示されます。例：1/29と1/30を選ぶと「1/29→1/30泊」「1/30→1/31泊」の2候補になります。</p>
     <div id="calLodging"></div>
     <p class="note" id="selLodging"></p>
@@ -190,11 +190,10 @@
 </div>
   </div>
 
-  <div class="card" data-tab="participants">
-    <h2>参加者表</h2>
-    <button class="exportBtn">スプレッドシートに出力（共有用）</button><div class="msg exportMsg"></div>
-    <div id="tableParticipants" style="overflow-x:auto;"></div>
-  </div>
+  <div class="card" data-tab="participants" data-edit-only="1"> <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:bold;cursor:pointer;"><input type="checkbox" data-progress="participants3" style="margin-top:3px;width:20px;height:20px;flex:none;"><span>3. 募集を開始する</span></label> <p>このタイミングで、幹部LINEに募集の連絡をする。募集URLも送る。</p> <label>募集期限（カレンダーと時刻を選んで設定）</label> <input type="datetime-local" id="recruitDeadline" style="width:100%;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box;margin:8px 0;"> <button id="saveRecruitDeadline" class="save">期限を保存</button> <button id="clearRecruitDeadline">期限を消す</button> <p class="note" id="recruitDeadlineStatus"></p> <label>募集URL（幹部LINEに送る）</label> <input type="text" id="recruitUrl" readonly onclick="this.select()" style="width:100%;padding:10px;font-size:14px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box;margin:8px 0;"> <div class="msg" id="msgRecruit"></div> <p class="note">期限を過ぎると登録画面から登録できなくなります。期限を延ばす／消すと、再び登録できるようになります。</p> </div> <div class="card" data-tab="participants" id="participantsTableCard">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:bold;cursor:pointer;"><input type="checkbox" data-progress="participants4" style="margin-top:3px;width:20px;height:20px;flex:none;"><span>4. 募集を終了したら、自動的に参加者表が作成される</span></label> <h2>参加者表</h2> <button id="participantsPdfBtn">参加者表をPDF化</button> <div class="msg" id="msgParticipantsPdf"></div>
+     
+    <div id="tableParticipants" style="overflow-x:auto;"></div> </div> <div class="card" data-tab="participants" data-edit-only="1"> <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:bold;cursor:pointer;"><input type="checkbox" data-progress="participants5" style="margin-top:3px;width:20px;height:20px;flex:none;"><span>5. PDF化されたものを統括グルラとイベントグルラへ共有</span></label> </div>  
   <div class="card" data-tab="lodging" id="lodgingTableCard">
     <h2>宿泊表</h2>
 <button id="lodgingPdfBtn">宿泊表をPDF化</button>
@@ -663,9 +662,9 @@ document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) {
 });
 document.querySelectorAll('input[name="assignMode"]').forEach(function (r) { r.onchange = updateAssignArea; });
 if (window.MutationObserver) new MutationObserver(function () { renderManualErrors(); }).observe(document.getElementById('lodgingList'), { childList: true });
-function loadProgress() {
+function fmtRecruitDeadline(value) { var p = value.split(/[-T:]/); return (+p[0]) + '/' + (+p[1]) + '/' + (+p[2]) + ' ' + p[3] + ':' + p[4]; } function renderRecruitDeadline(value) { document.getElementById('recruitDeadline').value = value || ''; var st = document.getElementById('recruitDeadlineStatus'); if (!value) { st.textContent = '募集期限は未設定です。'; return; } var expired = new Date(value + ':00+09:00').getTime() < Date.now(); st.textContent = '募集期限：' + fmtRecruitDeadline(value) + (expired ? '（募集終了）' : '（募集中）'); } function saveRecruitDeadlineUI(value) { google.script.run.withSuccessHandler(function () { PROGRESS['recruitDeadline'] = value; renderRecruitDeadline(value); document.getElementById('msgRecruit').textContent = value ? '募集期限を保存しました。' : '募集期限を消しました。'; }).withFailureHandler(function (e) { document.getElementById('msgRecruit').textContent = 'エラー: ' + e.message; }).saveProgressValue(EVENT_ID, 'recruitDeadline', value, PASSCODE); } document.getElementById('saveRecruitDeadline').onclick = function () { var v = document.getElementById('recruitDeadline').value; if (!v) { document.getElementById('msgRecruit').textContent = '期限の日時を選んでください。'; return; } saveRecruitDeadlineUI(v); }; document.getElementById('clearRecruitDeadline').onclick = function () { saveRecruitDeadlineUI(''); }; document.getElementById('participantsPdfBtn').onclick = function () { var msg = document.getElementById('msgParticipantsPdf'); msg.textContent = 'PDFを作成中…'; google.script.run.withSuccessHandler(function (res) { var bytes = atob(res.base64); var arr = new Uint8Array(bytes.length); for (var i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i); var blob = new Blob([arr], { type: 'application/pdf' }); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = res.filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); msg.textContent = 'PDFを作成しました：' + res.filename; }).withFailureHandler(function (e) { msg.textContent = 'エラー: ' + e.message; }).getParticipantsPdf(EVENT_ID); }; function loadProgress() {
   google.script.run.withSuccessHandler(function (prog) {
-    PROGRESS = prog || {};
+    PROGRESS = prog || {}; renderRecruitDeadline(PROGRESS['recruitDeadline'] || '');
     document.querySelectorAll('[data-progress]').forEach(function (cb) {
       cb.checked = !!prog[cb.getAttribute('data-progress')];
       cb.onchange = function () {
@@ -1131,7 +1130,7 @@ function selectEvent(id, name) {
   hdr.textContent = name || ''; hdr.style.display = name ? '' : 'none';
   loadManagers();
   document.getElementById('eventRegLink').textContent =
-    location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID;
+    location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID; document.getElementById('recruitUrl').value = location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID;
   loadRegistrations();
   loadAdminConfig();
   if (!EDIT_MODE) {

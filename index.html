@@ -324,6 +324,8 @@
     <label>宿泊日</label><div id="editLodging"></div>
     <label>交通ルート</label><div id="editRoutes"></div>
     <label>交通ルート（自由入力・そのほか）</label><textarea id="editFreeRoute" rows="2"></textarea>
+      <label>希望出発日時（交通検索）</label><input id="editWishGoTime" type="datetime-local">
+      <label>希望到着日時（交通検索）</label><input id="editWishBackTime" type="datetime-local">
     <button class="save" id="saveEdit">修正を保存</button>
     <div class="msg" id="msgReg"></div>
   </div>
@@ -910,6 +912,8 @@ function renderEditForm(r) {
   dateChecks('editActivity', CONFIG.activityDates, (r.activityDates || '').split(', '));
   dateChecks('editLodging', CONFIG.lodgingDates, (r.lodgingDates || '').split(', '));
   document.getElementById('editFreeRoute').value = r.freeRoute || '';
+  document.getElementById('editWishGoTime').value = r.wishGoTime || '';
+  document.getElementById('editWishBackTime').value = r.wishBackTime || '';
   renderEditRoutes(r);
 }
 function renderEditRoutes(r) {
@@ -980,7 +984,9 @@ document.getElementById('saveEdit').onclick = function () {
       activityDates: checkedDates('editActivity'),
       lodgingDates: checkedDates('editLodging'),
       routes: routes,
-      freeRoute: document.getElementById('editFreeRoute').value
+      freeRoute: document.getElementById('editFreeRoute').value,
+    wishGoTime: document.getElementById('editWishGoTime').value,
+    wishBackTime: document.getElementById('editWishBackTime').value
     }, PASSCODE);
 };
 

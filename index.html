@@ -2060,3 +2060,5 @@ if(EVENT_ID!==lastEvent){lastEvent=EVENT_ID;google.script.run.withSuccessHandler
 })();
 </script>
 <!-- traffic1 traffic2 traffic3 traffic4 traffic5 traffic6 teacherTransport proposeTransportChanges applyTransportChanges checkTransport getTransportPdf -->
+
+<script>document.querySelectorAll('label').forEach(function(l){l.childNodes.forEach(function(n){if(n.nodeType===3)n.textContent=n.textContent.replace('（新システムでは、参加者として先生方も登録してもらう）','');});});</script>

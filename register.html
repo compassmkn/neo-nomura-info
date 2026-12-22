@@ -90,8 +90,8 @@
     </div>
         <div style="background:#f4f8f2;border-radius:10px;padding:12px;margin-bottom:12px;">
       <p style="margin:0 0 8px;font-weight:bold;">希望時刻から自動で選ぶ</p>
-      <label>行き：出発したい日時 <input type="datetime-local" id="autoGoTime"></label><br>
-      <label>帰り：到着したい日時 <input type="datetime-local" id="autoBackTime"></label><br>
+      <label>行き：出発したい日時（必須） <input type="datetime-local" id="autoGoTime"></label><br>
+      <label>帰り：到着したい日時（必須） <input type="datetime-local" id="autoBackTime"></label><br>
       <button type="button" onclick="autoSelectRoutes()" style="margin-top:8px;padding:10px 18px;background:#4c7a45;color:#fff;border:none;border-radius:8px;cursor:pointer;">交通を自動で入れる</button>
       <p class="note" id="autoMsg"></p>
     </div>
@@ -358,6 +358,8 @@ document.getElementById('submitBtn').onclick = function () {
     lodgingDates: Object.keys(selected.lodging),
     routes: routes,
     freeRoute: document.getElementById('freeRoute').value,
+    wishGoTime: document.getElementById('autoGoTime').value,
+    wishBackTime: document.getElementById('autoBackTime').value,
     eventId: window.EVENT_ID || ''
   };
   if (!data.name.trim()) return showMsg('名前を入力してください', false);

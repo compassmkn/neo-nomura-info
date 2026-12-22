@@ -31,7 +31,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>NEOのむら 野村訪問info</h1>
+  <h1>NEOのむら 野村訪問info</h1> <p class="note" id="recruitDeadlineNote" style="display:none;font-weight:bold;font-size:15px;"></p>
 
   <div class="card">
     <label class="title" for="name">名前</label>
@@ -413,7 +413,7 @@ document.getElementById('submitBtn').onclick = function () {
   }
 };
 
-function initForm(config) {
+function initForm(config) { if (config.recruitDeadline) { var note = document.getElementById('recruitDeadlineNote'); var p = config.recruitDeadline.split(/[-T:]/); var label = (+p[0]) + '/' + (+p[1]) + '/' + (+p[2]) + ' ' + p[3] + ':' + p[4]; var expired = new Date(config.recruitDeadline + ':00+09:00').getTime() < Date.now(); note.textContent = expired ? '募集期限：' + label + '（募集は終了しました）' : '募集期限：' + label + 'まで'; note.style.display = 'block'; }
   CONFIG = config;
   var uniSel = document.getElementById('university');
   uniSel.innerHTML = config.universities.map(function (u) { return '<option>' + u + '</option>'; }).join('');

@@ -1269,19 +1269,38 @@ document.getElementById('addFacility').onclick = function () {
   facilities.push({ name: '', capacity: '' });
   renderFacilityForms();
 };
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function renderLodgingList() {
   var el = document.getElementById('lodgingList');
   if (!REGISTRATIONS.length) { el.innerHTML = '<p class="note">登録者はまだいません。</p>'; return; }
-  el.innerHTML = REGISTRATIONS.map(function (r) {
-    var opts = ['<option value="">（未定）</option>'].concat(facilities.map(function (f) {
-      return '<option value="' + f.name + '"' + (r.lodging === f.name ? ' selected' : '') +
-        '>' + f.name + '（定員' + f.capacity + '）</option>';
-    })).join('');
-    return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0;">' +
-      '<span style="flex:1;">' + r.name + '（' + r.gender + '・' + r.university + '）' +
-      (r.lodgingNights ? '' : ' ※宿泊なし') + '</span>' +
-      '<select data-lodging-id="' + r.id + '">' + opts + '</select></div>';
-  }).join('');
+  var facs = collectFacilities();
+  var counts = {};
+  REGISTRATIONS.forEach(function (r) { if (r.lodging) counts[r.lodging] = (counts[r.lodging] || 0) + 1; });
+  function optLabel(f) {
+    return f.name + '（' + (counts[f.name] || 0) + (f.capacity !== '' ? '/' + f.capacity : '') + '人）';
+  }
+  function card(r) {
+    var opts = '<option value="">（未定）</option>' + facs.map(function (f) {
+      return '<option value="' + esc(f.name) + '"' + (r.lodging === f.name ? ' selected' : '') + '>' + esc(optLabel(f)) + '</option>';
+    }).join('');
+    var meta = [r.gender, r.university, r.lodgingNights ? '宿泊 ' + r.lodgingNights : '※宿泊なし']
+      .filter(function (t) { return t; }).join('　');
+    return '<div style="border:1px solid #dfe6df;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff;' +
+      (r.lodgingNights ? '' : 'opacity:.55;') + '">' +
+      '<div style="font-weight:700;">' + esc(r.name) + '</div>' +
+      '<div style="font-size:12px;color:#888;margin:2px 0 6px;">' + esc(meta) + '</div>' +
+      '<select data-lodging-id="' + r.id + '" style="width:100%;padding:8px;font-size:15px;">' + opts + '</select></div>';
+  }
+  var staying = REGISTRATIONS.filter(function (r) { return r.lodgingNights; });
+  var notStaying = REGISTRATIONS.filter(function (r) { return !r.lodgingNights; });
+  staying.sort(function (a, b) {
+    var ia = facs.findIndex(function (f) { return f.name === a.lodging; });
+    var ib = facs.findIndex(function (f) { return f.name === b.lodging; });
+    if (ia < 0) ia = 999; if (ib < 0) ib = 999;
+    return ia - ib;
+  });
+  el.innerHTML = staying.map(card).join('') +
+    (notStaying.length ? '<p class="note" style="margin-top:14px;">宿泊しない人</p>' + notStaying.map(card).join('') : '');
   el.querySelectorAll('select[data-lodging-id]').forEach(function (sel) {
     sel.onchange = function () {
       google.script.run

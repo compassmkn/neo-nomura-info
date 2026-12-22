@@ -772,6 +772,8 @@ function renderTables() {
     rows.forEach(function (h) {
       var key = h.date + '|' + h.time + '|' + h.content;
       if (!groups[key]) { groups[key] = { date: h.date, time: h.time, content: h.content, names: [], ids: [] }; keys.push(key); }
+      if (h.id && groups[key].ids.indexOf(h.id) >= 0) return;
+      if (!h.id && groups[key].names.indexOf(h.name) >= 0) return;
       groups[key].names.push(h.name);
       if (h.id) groups[key].ids.push(h.id);
     });

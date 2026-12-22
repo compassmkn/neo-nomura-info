@@ -3,12 +3,10 @@
 <head>
 <meta charset="utf-8">
 <style>
-  * { box-sizing: border-box; }
-  html, body { max-width: 100%; overflow-x: hidden; }
-  body { font-family: sans-serif; margin: 0; background: #f5f7f4; color: #222; overflow-x: hidden; }
-  .wrap { width: 100%; max-width: 720px; margin: 0 auto; padding: 16px; box-sizing: border-box; overflow-x: hidden; }
+  body { font-family: sans-serif; margin: 0; overflow-x: hidden; background: #f5f7f4; color: #222; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px; box-sizing: border-box; }
   h1 { font-size: 20px; }
-  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; max-width: 100%; box-sizing: border-box; overflow-x: hidden;
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-sizing: border-box; max-width: 100%; overflow: hidden;
           box-shadow: 0 1px 4px rgba(0,0,0,.08); }
   h2 { font-size: 16px; margin-top: 0; }
   .cal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
@@ -52,9 +50,17 @@
   table { width: 100% !important; font-size: 11px !important; }
   td, th { white-space: normal !important; word-break: break-all; min-width: 0 !important; padding: 4px !important; }
   div { overflow: visible !important; }
+  body.print-lodging .card { display: none !important; }
+  body.print-lodging #lodgingTableCard { display: block !important; }
 }
 #tabs button { font-size:16px; padding:12px 16px; }
-@media print { body.print-lodging h1, body.print-lodging .card { display: none !important; } body.print-lodging #lodgingTableCard { display: block !important; } } </style>
+
+  * { box-sizing: border-box; }
+  html, body { max-width: 100%; overflow-x: hidden; }
+  .wrap { width: 100%; }
+  .card { width: 100%; }
+  [id^="table"] { max-width: 100%; overflow-x: auto; }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -66,6 +72,7 @@
     <button id="modeView" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベントの情報を確認する</button>
     <h2 style="margin:16px 0 8px;">管理者むけ</h2>
     <button id="modeEdit" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベントの情報を編集する</button>
+    <button id="modeBasic" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">基本情報</button>
     <div id="passArea" style="display:none;margin-top:12px;">
       <label>パスワード</label>
       <input type="password" id="passInput">
@@ -89,35 +96,19 @@
     <div class="msg" id="msgCancel"></div>
   </div>
   <h2 id="eventNameHeader" style="display:none;font-size:22px;margin:8px 0 12px;"></h2>
-  <button id="pdfBtn" style="display:none;margin-bottom:12px;font-size:17px;padding:12px 22px;">PDF化する（印刷）</button>
   <div id="tabs" style="display:none;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
-    <button data-tab-btn="basic">基本情報</button>
+    <div style="flex-basis:100%;font-weight:bold;color:#4c7a45;margin:8px 0 0;">[学生コンダクター]</div>
     <button data-tab-btn="participants">参加者</button>
     <button data-tab-btn="lodging">宿泊</button>
     <button data-tab-btn="transport">交通</button>
-    <button data-tab-btn="help">お手伝い</button>
     <button data-tab-btn="bath">お風呂</button>
-    <button data-tab-btn="timeline">全体スケジュール</button>
-    <button data-tab-btn="schedule">個別スケジュール</button>
     <button data-tab-btn="edit">登録情報修正</button>
-  </div>
-
-  <div class="card" data-tab="participants" data-edit-only="1">
-    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:bold;cursor:pointer;"><input type="checkbox" data-progress="participants1" style="margin-top:3px;width:20px;height:20px;flex:none;"><span>1. 活動参加日の候補を設定する</span></label>
-    <p class="note">カレンダーで日付をクリックして選択／解除し、保存してください。</p>
-    <div id="calActivity"></div>
-    <p class="note" id="selActivity"></p>
-    <button class="save" onclick="saveDatesUI('活動')">活動日を保存</button>
-    <div class="msg" id="msgActivity"></div>
-  </div>
-
-  <div class="card" data-tab="participants" data-edit-only="1">
-    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:bold;cursor:pointer;"><input type="checkbox" data-progress="participants2" style="margin-top:3px;width:20px;height:20px;flex:none;"><span>2. 宿泊日の候補を設定する</span></label>
-    <p class="note">泊まる日をカレンダーで選択してください。利用者画面では「1/29→1/30泊」のように翌日までの範囲で表示されます。例：1/29と1/30を選ぶと「1/29→1/30泊」「1/30→1/31泊」の2候補になります。</p>
-    <div id="calLodging"></div>
-    <p class="note" id="selLodging"></p>
-    <button class="save" onclick="saveDatesUI('宿泊')">宿泊日を保存</button>
-    <div class="msg" id="msgLodging"></div>
+    <div style="flex-basis:100%;font-weight:bold;color:#4c7a45;margin:8px 0 0;">[現地コンタクト]</div>
+    <button data-tab-btn="help">お手伝い</button>
+    <button data-tab-btn="localTransport">現地交通</button>
+    <div style="flex-basis:100%;font-weight:bold;color:#4c7a45;margin:8px 0 0;">[スケジュール]</div>
+    <button data-tab-btn="timeline">全体</button>
+    <button data-tab-btn="schedule">個別</button>
   </div>
 
 
@@ -126,88 +117,107 @@
     <div id="tableTimeline" style="overflow-x:auto;"></div>
   </div>
 <div class="card" data-tab="lodging">
-    
-<label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging1" style="margin-top:3px;"><span>1. そのイベントにおける宿泊の責任者を入力</span></label>
-<p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-lodging">（未設定）</b></p>
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="lodging1" style="margin-top:3px;"><span>1. そのイベントにおける宿泊の責任者を入力</span></label>
+    <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-lodging">（未設定）</b></p>
     <div data-edit-only="1" style="margin-top:10px;">
       <input type="text" id="managerInput-lodging" placeholder="責任者の名前">
       <button class="save" data-manager-save="lodging">責任者を設定</button>
     </div>
-
-<div data-edit-only="1">
-
-  
-</div>
-</div>
+  </div>
 <div class="card" data-tab="lodging" data-edit-only="1">
-  
-  
-  <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging2" style="margin-top:3px;"><span>2. あゆさん（LINE表示名：井上愛友(Ayu)）に拠点が使える期間を、すぐるさん（LINE表示名：スグル）にときわ本宅・ときわ2階が使える期間を確認する。（「何月何日から何日まで最大何人でお借りしたいです」みたいにLINEすればOK）</span></label>
-<div id="availForms"></div>
-<button id="saveAvail">使える期間を保存</button><div id="availMsg" class="msg"></div>
-</div>
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="lodging2" style="margin-top:3px;"><span>2. あゆさん（LINE表示名：井上愛友(Ayu)）に拠点が使える期間を、すぐるさん（LINE表示名：スグル）にときわ本宅・ときわ2階が使える期間を確認する。（「何月何日から何日まで最大何人でお借りしたいです」みたいにLINEすればOK）</span></label>
+    <div id="availForms"></div>
+    <button id="saveAvail">使える期間を保存</button>
+  </div>
 <div class="card" data-tab="lodging" data-edit-only="1">
-  <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging3" style="margin-top:3px;"><span>3. 拠点、ときわ本宅、ときわ2階が使えて、人数的に収まる場合は、割り振りを実施。ここで、お風呂は拠点とときわ本宅にしかないため、ときわ本宅とときわ2階は原則同性となるように注意。（このシステムでは割り振りを実行すると個別スケジュール、全体スケジュールに反映され、登録メールアドレスに通知されます）</span></label>
-<div><label style="margin-right:12px;"><input type="radio" name="lodgingOk" value="ok">拠点、ときわ2階、ときわ本宅だけで OK</label><label><input type="radio" name="lodgingOk" value="ng">NG</label></div>
-<p id="ngGuide" class="note" style="display:none;">NGの場合は4へ進んでください。</p>
-
-
-  
-  
-    <hr>
-<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging4" style="margin-top:3px;"><span>4. 追加の宿泊施設が必要な場合、大人（上記2人に加えて、増田さん（LINE表示名：増田崇人）など）に相談の上、確保できればシステムに上限人数と合わせて追加し、割り振りを実施。</span></label>
-<p class="note">宿泊先と定員を入力してください。追加・変更したら保存してください。</p>
-<div id="facilityForms"></div>
-<button id="addFacility">宿泊先を追加</button>
-<button id="saveFacilities">宿泊先を保存</button>
-<div id="assignArea" style="display:none;">
-<div><label style="margin-right:12px;"><input type="radio" name="assignMode" value="auto" checked>自動で割り振る</label><label><input type="radio" name="assignMode" value="manual">手動で決める</label></div>
-<div id="autoArea">
-
-    
-    
-    
-    <p class="note">男女が同じ部屋にならないよう、宿泊する登録者全員を自動で割り振ります。</p>
-    <button id="autoAssign">自動で割り振る</button>
-    <div id="lodgingResult"></div>
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="lodging3" style="margin-top:3px;"><span>3. 拠点、ときわ本宅、ときわ2階が使えて、人数的に収まる場合は、割り振りを実施。ここで、お風呂は拠点とときわ本宅にしかないため、ときわ本宅とときわ2階は原則同性となるように注意。（このシステムでは割り振りを実行すると個別スケジュール、全体スケジュールに反映され、登録メールアドレスに通知されます）</span></label>
+    <div id="cancelAlert" style="display:none;background:#fdecea;border:1px solid #f0b4ae;color:#8a1f16;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px;"></div>
+    <p>拠点、ときわ2階、ときわ本宅だけで
+      <label style="display:inline-flex;align-items:center;gap:2px;margin-right:14px;"><input type="radio" name="lodgingOk" value="OK">OK</label>
+      <label style="display:inline-flex;align-items:center;gap:2px;"><input type="radio" name="lodgingOk" value="NG">NG</label>
+    </p>
+    <p class="note" id="lodgingNgNote" style="display:none;">NGの場合は4に進んでください。</p>
+    <hr style="border:none;border-top:1px solid #e0e6e0;margin:18px 0;">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="lodging4" style="margin-top:3px;"><span>4. 追加の宿泊施設が必要な場合、大人（上記2人に加えて、増田さん（LINE表示名：増田崇人）など）に相談の上、確保できればシステムに上限人数と合わせて追加し、割り振りを実施。</span></label>
+    <p class="note">下の一覧に場所名と定員を追加して保存してください。</p>
+    <div id="facilityForms" style="margin-top:12px;"></div>
+    <button id="addFacility">宿泊先を追加</button>
+    <button id="saveFacilities">宿泊先・定員を保存</button>
+    <div id="assignArea" style="display:none;">
+      <h3 style="margin:14px 0 8px;">割り振り</h3>
+      <p>
+        <label style="display:inline-flex;align-items:center;gap:2px;margin-right:14px;"><input type="radio" name="assignMode" value="auto">自動で割り振る</label>
+        <label style="display:inline-flex;align-items:center;gap:2px;"><input type="radio" name="assignMode" value="manual">手動で決める</label>
+      </p>
+      <div id="autoArea" style="display:none;">
+        <p class="note">男女が同じ部屋にならないよう、宿泊する登録者全員を自動で割り振ります。</p>
+        <button id="autoAssign">自動で割り振る</button>
+        <div id="lodgingResult"></div>
+      </div>
+      <div id="manualArea" style="display:none;">
+        <div id="lodgingErrors"></div>
+        <div id="lodgingList"></div>
+      </div>
     </div>
-<div id="manualArea" style="display:none;">
-<h3>手動修正</h3>
-<div id="manualErrors"></div>
-    <div id="lodgingList"></div>
-<div id="cancelAlert"></div>
-</div>
-</div>
-</div>
-<div>
-</div>
-</div>
-
-
-
-
-</div>
-</div>
   </div>
 
-  <div class="card" data-tab="participants" data-edit-only="1"> <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:bold;cursor:pointer;"><input type="checkbox" data-progress="participants3" style="margin-top:3px;width:20px;height:20px;flex:none;"><span>3. 募集を開始する</span></label> <p>このタイミングで、幹部LINEに募集の連絡をする。募集URLも送る。</p> <label>募集期限（カレンダーと時刻を選んで設定）</label> <input type="datetime-local" id="recruitDeadline" style="width:100%;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box;margin:8px 0;"> <button id="saveRecruitDeadline" class="save">期限を保存</button> <button id="clearRecruitDeadline">期限を消す</button> <p class="note" id="recruitDeadlineStatus"></p> <label>募集URL（幹部LINEに送る）</label> <input type="text" id="recruitUrl" readonly onclick="this.select()" style="width:100%;padding:10px;font-size:14px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box;margin:8px 0;"> <div class="msg" id="msgRecruit"></div> <p class="note">期限を過ぎると登録画面から登録できなくなります。期限を延ばす／消すと、再び登録できるようになります。</p> </div> <div class="card" data-tab="participants" id="participantsTableCard">
-    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:bold;cursor:pointer;"><input type="checkbox" data-progress="participants4" style="margin-top:3px;width:20px;height:20px;flex:none;"><span>4. 募集を終了したら、自動的に参加者表が作成される</span></label> <h2>参加者表</h2> <button id="participantsPdfBtn">参加者表をPDF化</button> <div class="msg" id="msgParticipantsPdf"></div>
-     
-    <div id="tableParticipants" style="overflow-x:auto;"></div> </div> <div class="card" data-tab="participants" data-edit-only="1"> <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-weight:bold;cursor:pointer;"><input type="checkbox" data-progress="participants5" style="margin-top:3px;width:20px;height:20px;flex:none;"><span>5. PDF化されたものを統括グルラとイベントグルラへ共有</span></label> </div>  
   <div class="card" data-tab="lodging" id="lodgingTableCard">
     <h2>宿泊表</h2>
-<button id="lodgingPdfBtn">宿泊表をPDF化</button>
-  
+    <button id="lodgingPdfBtn">宿泊表をPDF化</button>
     <div id="tableLodging" style="overflow-x:auto;"></div>
-</div>
-<div class="card" data-tab="lodging" data-edit-only="1">
-<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging5" style="margin-top:3px;"><span>5. 上の宿泊表を「宿泊表をPDF化」からPDF化の上、野村統括グルラ、イベントグルラに共有</span></label>
-</div>
-<div class="card" data-tab="lodging" data-edit-only="1">
-<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging6" style="margin-top:3px;"><span>6. キャンセルが出たら対応してください。LINE等で人数変更を伝える。</span></label>
-</div>
-<div>
   </div>
+
+  <div class="card" data-tab="lodging" data-edit-only="1">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="lodging5" style="margin-top:3px;"><span>5. 上の宿泊表を「宿泊表をPDF化」からPDF化の上、野村統括グルラ、イベントグルラに共有</span></label>
+  </div>
+  <div class="card" data-tab="lodging" data-edit-only="1">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="lodging6" style="margin-top:3px;"><span>6. キャンセルが出たら対応してください。LINE等で人数変更を伝える。</span></label>
+  </div>
+
+  <div class="card" data-tab="participants" data-edit-only="1">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="participants1" style="margin-top:3px;"><span>1. 活動参加日の候補を設定する</span></label>
+    <p class="note">カレンダーで日付をクリックして選択／解除し、保存してください。</p>
+    <div id="calActivity"></div>
+    <p class="note" id="selActivity"></p>
+    <button class="save" onclick="saveDatesUI('活動')">活動日を保存</button>
+    <div class="msg" id="msgActivity"></div>
+  </div>
+
+  <div class="card" data-tab="participants" data-edit-only="1">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="participants2" style="margin-top:3px;"><span>2. 宿泊日の候補を設定する</span></label>
+    <p class="note">泊まる日をカレンダーで選択してください。利用者画面では「1/29→1/30泊」のように翌日までの範囲で表示されます。例：1/29と1/30を選ぶと「1/29→1/30泊」「1/30→1/31泊」の2候補になります。</p>
+    <div id="calLodging"></div>
+    <p class="note" id="selLodging"></p>
+    <button class="save" onclick="saveDatesUI('宿泊')">宿泊日を保存</button>
+    <div class="msg" id="msgLodging"></div>
+  </div>
+
+  <div class="card" data-tab="participants" data-edit-only="1">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="participants3" style="margin-top:3px;"><span>3. 募集を開始する</span></label>
+    <p style="margin:0 0 10px;">このタイミングで、幹部LINEに募集の連絡をする。募集URLも送る。</p>
+    <label>募集期限（カレンダーと時刻を選んで設定）</label>
+    <input type="datetime-local" id="recruitDeadline" style="width:100%;padding:10px;font-size:15px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box;margin-bottom:10px;">
+    <button class="save" id="saveRecruitDeadline">期限を保存</button>
+    <button id="clearRecruitDeadline" style="padding:10px 16px;font-size:15px;">期限を消す</button>
+    <p class="note" id="recruitDeadlineStatus"></p>
+    <label>募集URL（幹部LINEに送る）</label>
+    <input type="text" id="recruitUrl" readonly onclick="this.select()" style="width:100%;padding:10px;font-size:15px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box;margin-bottom:10px;">
+    <div class="msg" id="msgRecruit"></div>
+    <p class="note">期限を過ぎると登録画面から登録できなくなります。期限を延ばす／消すと、再び登録できるようになります。</p>
+  </div>
+
+  <div class="card" data-tab="participants" id="participantsTableCard">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="participants4" style="margin-top:3px;"><span>4. 募集を終了したら、自動的に参加者表が作成される</span></label>
+    <h2>参加者表</h2>
+    <button id="participantsPdfBtn">参加者表をPDF化</button>
+    <div class="msg" id="msgParticipantsPdf"></div>
+    <div id="tableParticipants" style="overflow-x:auto;"></div>
+  </div>
+
+  <div class="card" data-tab="participants" data-edit-only="1">
+    <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="participants5" style="margin-top:3px;"><span>5. PDF化されたものを統括グルラとイベントグルラへ共有</span></label>
+  </div>
+
     <div class="card" data-tab="transport">
     <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-transport">（未設定）</b></p>
     <div data-edit-only="1" style="margin-top:10px;">
@@ -242,6 +252,17 @@
     <h2>お手伝いスケジュール</h2>
     <button class="exportBtn">スプレッドシートに出力（共有用）</button><div class="msg exportMsg"></div>
     <div id="tableHelp" style="overflow-x:auto;"></div>
+  </div>
+    <div class="card" data-tab="localTransport">
+    <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-localTransport">（未設定）</b></p>
+    <div data-edit-only="1" style="margin-top:10px;">
+      <input type="text" id="managerInput-localTransport" placeholder="責任者の名前">
+      <button class="save" data-manager-save="localTransport">責任者を設定</button>
+    </div>
+  </div>
+  <div class="card" data-tab="localTransport">
+    <h2>現地交通</h2>
+    <p class="note">現地交通の進め方はこれから追加します。</p>
   </div>
     <div class="card" data-tab="bath">
     <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-bath">（未設定）</b></p>
@@ -576,110 +597,11 @@ function saveRoutesUI() {
 }
 
 var REGISTRATIONS = [];
-function renderCancelAlert() {
-  var el = document.getElementById('cancelAlert');
-  if (!el) return;
-  if (!CANCELLED.length) { el.innerHTML = ''; return; }
-  el.innerHTML = '<div style="background:#fdecea;border:1px solid #f5c6cb;color:#b71c1c;border-radius:12px;padding:12px 14px;margin:10px 0;font-weight:bold;">⚠️ キャンセル者: ' +
-    CANCELLED.map(function (r) { return esc(r.name); }).join('、') +
-    '<br>宿泊先や人数の変更を、LINE等で関係者に伝えてください。</div>';
-}
-document.getElementById('lodgingPdfBtn').onclick = function () {
-  document.body.classList.add('print-lodging');
-  window.print();
-  document.body.classList.remove('print-lodging');
-};
-var PROGRESS = {};
-function availChecksHtml(name) {
-  var dates = (typeof CONFIG !== 'undefined' && CONFIG.lodgingDates) || [];
-  var cur = PROGRESS['avail_' + name] || '';
-  var sel = String(cur).split(',');
-  var h = '<div style="margin:6px 0;"><b>' + esc(name) + '</b> 使える期間: ';
-  dates.forEach(function (d) { h += '<label style="margin-right:8px;"><input type="checkbox" data-avail="' + esc(name) + '" value="' + esc(d) + '"' + (sel.indexOf(d) >= 0 ? ' checked' : '') + '>' + esc(d) + '</label>'; });
-  h += '<label><input type="checkbox" data-avail-none="' + esc(name) + '"' + (cur === '使えない' ? ' checked' : '') + '>使えない</label></div>';
-  return h;
-}
-function renderAvailForms() {
-  var el = document.getElementById('availForms');
-  if (el) el.innerHTML = ['拠点', 'ときわ2階', 'ときわ本宅'].map(availChecksHtml).join('');
-  var ex = document.getElementById('extraAvail');
-  if (ex) ex.innerHTML = availChecksHtml('追加施設');
-}
-function collectAvail(name) {
-  var none = document.querySelector('[data-avail-none="' + name + '"]');
-  if (none && none.checked) return '使えない';
-  var vals = [];
-  document.querySelectorAll('[data-avail="' + name + '"]:checked').forEach(function (cb) { vals.push(cb.value); });
-  return vals.join(',');
-}
-function updateAssignArea() {
-  var area = document.getElementById('assignArea');
-  if (!area) return;
-  var show = PROGRESS.lodgingOk === 'ok' || PROGRESS.extraSaved === '1' || PROGRESS.extraSaved === true;
-  area.style.display = show ? '' : 'none';
-  var ng = document.getElementById('ngGuide');
-  if (ng) ng.style.display = PROGRESS.lodgingOk === 'ng' ? '' : 'none';
-  document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) { r.checked = r.value === PROGRESS.lodgingOk; });
-  var mode = document.querySelector('input[name="assignMode"]:checked');
-  var manual = mode && mode.value === 'manual';
-  document.getElementById('autoArea').style.display = manual ? 'none' : '';
-  document.getElementById('manualArea').style.display = manual ? '' : 'none';
-  if (manual) renderManualErrors();
-}
-function renderManualErrors() {
-  var el = document.getElementById('manualErrors');
-  if (!el || typeof REGISTRATIONS === 'undefined') return;
-  var errs = [];
-  var byFac = {};
-  REGISTRATIONS.filter(function (r) { return !r.cancelled && r.lodging; }).forEach(function (r) { (byFac[r.lodging] = byFac[r.lodging] || []).push(r); });
-  (typeof FACILITIES !== 'undefined' ? FACILITIES : []).forEach(function (f) {
-    var list = byFac[f.name] || [];
-    if (f.capacity && list.length > f.capacity) errs.push(f.name + 'が定員超過です（' + list.length + '/' + f.capacity + '人）');
-    var g = {};
-    list.forEach(function (r) { if (r.gender) g[r.gender] = true; });
-    if (Object.keys(g).length > 1) errs.push(f.name + 'に異性が同室しています');
-  });
-  var tokiwa = (byFac['ときわ本宅'] || []).concat(byFac['ときわ2階'] || []);
-  var tg = {};
-  tokiwa.forEach(function (r) { if (r.gender) tg[r.gender] = true; });
-  if (Object.keys(tg).length > 1) errs.push('ときわ本宅とときわ2階に異性が含まれています');
-  el.innerHTML = errs.length ? '<div style="background:#fdecea;border:1px solid #f5c6cb;color:#b71c1c;border-radius:12px;padding:10px 12px;margin:8px 0;">' + errs.map(esc).join('<br>') + '</div>' : '';
-}
-document.getElementById('saveAvail').onclick = function () {
-  ['拠点', 'ときわ2階', 'ときわ本宅'].forEach(function (name) {
-    var v = collectAvail(name);
-    PROGRESS['avail_' + name] = v;
-    google.script.run.withFailureHandler(function (e) { document.getElementById('availMsg').textContent = 'エラー: ' + e.message; }).saveProgressValue(EVENT_ID, 'avail_' + name, v, PASSCODE);
-  });
-  document.getElementById('availMsg').textContent = '使える期間を保存しました。';
-};
-document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) {
-  r.onchange = function () {
-    PROGRESS.lodgingOk = r.value;
-    google.script.run.saveProgressValue(EVENT_ID, 'lodgingOk', r.value, PASSCODE);
-    updateAssignArea();
-  };
-});
-document.querySelectorAll('input[name="assignMode"]').forEach(function (r) { r.onchange = updateAssignArea; });
-if (window.MutationObserver) new MutationObserver(function () { renderManualErrors(); }).observe(document.getElementById('lodgingList'), { childList: true });
-function fmtRecruitDeadline(value) { var p = value.split(/[-T:]/); return (+p[0]) + '/' + (+p[1]) + '/' + (+p[2]) + ' ' + p[3] + ':' + p[4]; } function renderRecruitDeadline(value) { document.getElementById('recruitDeadline').value = value || ''; var st = document.getElementById('recruitDeadlineStatus'); if (!value) { st.textContent = '募集期限は未設定です。'; return; } var expired = new Date(value + ':00+09:00').getTime() < Date.now(); st.textContent = '募集期限：' + fmtRecruitDeadline(value) + (expired ? '（募集終了）' : '（募集中）'); } function saveRecruitDeadlineUI(value) { google.script.run.withSuccessHandler(function () { PROGRESS['recruitDeadline'] = value; renderRecruitDeadline(value); document.getElementById('msgRecruit').textContent = value ? '募集期限を保存しました。' : '募集期限を消しました。'; }).withFailureHandler(function (e) { document.getElementById('msgRecruit').textContent = 'エラー: ' + e.message; }).saveProgressValue(EVENT_ID, 'recruitDeadline', value, PASSCODE); } document.getElementById('saveRecruitDeadline').onclick = function () { var v = document.getElementById('recruitDeadline').value; if (!v) { document.getElementById('msgRecruit').textContent = '期限の日時を選んでください。'; return; } saveRecruitDeadlineUI(v); }; document.getElementById('clearRecruitDeadline').onclick = function () { saveRecruitDeadlineUI(''); }; document.getElementById('participantsPdfBtn').onclick = function () { var msg = document.getElementById('msgParticipantsPdf'); msg.textContent = 'PDFを作成中…'; google.script.run.withSuccessHandler(function (res) { var bytes = atob(res.base64); var arr = new Uint8Array(bytes.length); for (var i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i); var blob = new Blob([arr], { type: 'application/pdf' }); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = res.filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); msg.textContent = 'PDFを作成しました：' + res.filename; }).withFailureHandler(function (e) { msg.textContent = 'エラー: ' + e.message; }).getParticipantsPdf(EVENT_ID); }; function loadProgress() {
-  google.script.run.withSuccessHandler(function (prog) {
-    PROGRESS = prog || {}; renderRecruitDeadline(PROGRESS['recruitDeadline'] || '');
-    document.querySelectorAll('[data-progress]').forEach(function (cb) {
-      cb.checked = !!prog[cb.getAttribute('data-progress')];
-      cb.onchange = function () {
-        google.script.run.withFailureHandler(function (e) { lodgingMsg('エラー: ' + e.message); cb.checked = !cb.checked; })
-          .saveProgress(EVENT_ID, cb.getAttribute('data-progress'), cb.checked, PASSCODE);
-      };
-    });
-      renderAvailForms();
-    updateAssignArea();
-  }).getProgress(EVENT_ID);
-}
 function loadRegistrations() {
   if (typeof loadProgress === 'function') loadProgress();
   google.script.run.withSuccessHandler(function (list) {
-    CANCELLED = list.filter(function (r) { return r.cancelled; }); renderCancelAlert();
+    CANCELLED = list.filter(function (r) { return r.cancelled; });
+    if (typeof renderCancelAlert === 'function') renderCancelAlert();
     list = list.filter(function (r) { return !r.cancelled; });
     REGISTRATIONS = list;
     var opts = list.length
@@ -1081,6 +1003,7 @@ var REGISTER_MODE = false;
 var CANCEL_MODE = false;
 var CANCELLED = [];
 var EDIT_MODE = false;
+var BASIC_MODE = false;
 function applyMode() {
   document.getElementById('modeSelect').style.display = 'none';
   document.getElementById('eventSelect').style.display = '';
@@ -1124,18 +1047,20 @@ function selectEvent(id, name) {
   }
   document.getElementById('eventSelect').style.display = 'none';
   document.getElementById('tabs').style.display = 'flex';
-  document.getElementById('pdfBtn').style.display = '';
   document.getElementById('eventNameEdit').value = name || '';
   var hdr = document.getElementById('eventNameHeader');
   hdr.textContent = name || ''; hdr.style.display = name ? '' : 'none';
   loadManagers();
   document.getElementById('eventRegLink').textContent =
-    location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID; document.getElementById('recruitUrl').value = location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID;
+    location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID;
+  document.getElementById('recruitUrl').value =
+    location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID;
   loadRegistrations();
   loadAdminConfig();
   if (!EDIT_MODE) {
-    ['basic', 'edit'].forEach(function (tab) {
-      document.querySelector('[data-tab-btn="' + tab + '"]').style.display = 'none';
+    ['edit'].forEach(function (tab) {
+      var b = document.querySelector('[data-tab-btn="' + tab + '"]');
+      if (b) b.style.display = 'none';
     });
     document.querySelectorAll('[data-edit-only]').forEach(function (el) {
       el.style.display = 'none';
@@ -1145,10 +1070,9 @@ function selectEvent(id, name) {
     });
     showTab('participants');
   } else {
-    showTab('participants');
+    showTab(BASIC_MODE ? 'basic' : 'participants');
   }
 }
-document.getElementById('pdfBtn').onclick = function () { window.print(); };
 document.getElementById('topTitle').onclick = function () {
   location.href = 'index.html';
 };
@@ -1162,6 +1086,12 @@ document.getElementById('modeView').onclick = function () {
   EDIT_MODE = false; applyMode();
 };
 document.getElementById('modeEdit').onclick = function () {
+  BASIC_MODE = false;
+  document.getElementById('passArea').style.display = '';
+  document.getElementById('passInput').focus();
+};
+document.getElementById('modeBasic').onclick = function () {
+  BASIC_MODE = true;
   document.getElementById('passArea').style.display = '';
   document.getElementById('passInput').focus();
 };
@@ -1200,7 +1130,7 @@ document.getElementById('createEvent').onclick = function () {
 };
 function loadManagers() {
   google.script.run.withSuccessHandler(function (m) {
-    ['lodging', 'transport', 'help', 'bath'].forEach(function (tab) {
+    ['lodging', 'transport', 'help', 'bath', 'localTransport'].forEach(function (tab) {
       document.getElementById('manager-' + tab).textContent = m[tab] || '（未設定）';
       document.getElementById('managerInput-' + tab).value = m[tab] || '';
     });
@@ -1420,43 +1350,49 @@ function collectFacilities() {
   });
   return list;
 }
-document.getElementById('addFacility').onclick = function () {
+var addFacBtn = document.getElementById('addFacility');
+if (addFacBtn) addFacBtn.onclick = function () {
   facilities = collectFacilities();
   facilities.push({ name: '', capacity: '' });
   renderFacilityForms();
 };
-function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function renderLodgingList() {
   var el = document.getElementById('lodgingList');
   if (!REGISTRATIONS.length) { el.innerHTML = '<p class="note">登録者はまだいません。</p>'; return; }
-  var facs = collectFacilities();
   var counts = {};
   REGISTRATIONS.forEach(function (r) { if (r.lodging) counts[r.lodging] = (counts[r.lodging] || 0) + 1; });
-  function optLabel(f) {
-    return f.name + '（' + (counts[f.name] || 0) + (f.capacity !== '' ? '/' + f.capacity : '') + '人）';
-  }
-  function card(r) {
-    var opts = '<option value="">（未定）</option>' + facs.map(function (f) {
-      return '<option value="' + esc(f.name) + '"' + (r.lodging === f.name ? ' selected' : '') + '>' + esc(optLabel(f)) + '</option>';
-    }).join('');
-    var meta = [r.gender, r.university, r.lodgingNights ? '宿泊 ' + r.lodgingNights : '※宿泊なし']
-      .filter(function (t) { return t; }).join('　');
-    return '<div style="border:1px solid #dfe6df;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff;' +
-      (r.lodgingNights ? '' : 'opacity:.55;') + '">' +
-      '<div style="font-weight:700;">' + esc(r.name) + '</div>' +
-      '<div style="font-size:12px;color:#888;margin:2px 0 6px;">' + esc(meta) + '</div>' +
-      '<select data-lodging-id="' + r.id + '" style="width:100%;padding:8px;font-size:15px;">' + opts + '</select></div>';
-  }
   var staying = REGISTRATIONS.filter(function (r) { return r.lodgingNights; });
   var notStaying = REGISTRATIONS.filter(function (r) { return !r.lodgingNights; });
   staying.sort(function (a, b) {
-    var ia = facs.findIndex(function (f) { return f.name === a.lodging; });
-    var ib = facs.findIndex(function (f) { return f.name === b.lodging; });
-    if (ia < 0) ia = 999; if (ib < 0) ib = 999;
-    return ia - ib;
+    var fa = a.lodging || '￿', fb = b.lodging || '￿';
+    return fa < fb ? -1 : fa > fb ? 1 : (a.name < b.name ? -1 : 1);
   });
-  el.innerHTML = staying.map(card).join('') +
-    (notStaying.length ? '<p class="note" style="margin-top:14px;">宿泊しない人</p>' + notStaying.map(card).join('') : '');
+  var rowHtml = function (r, dim) {
+    var opts = ['<option value="">（未定）</option>'].concat(facilities.map(function (f) {
+      return '<option value="' + f.name + '"' + (r.lodging === f.name ? ' selected' : '') +
+        '>' + f.name + '（' + (counts[f.name] || 0) + '/' + f.capacity + '人）</option>';
+    })).join('');
+    var nights = r.lodgingNights
+      ? r.lodgingNights.split(', ').map(function (d) {
+          var p = d.split('-'); return (+p[1]) + '/' + (+p[2]);
+        }).join('・') + '泊'
+      : '宿泊なし';
+    return '<div style="display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;' +
+      'padding:10px 12px;border:1px solid #dde5dd;border-radius:10px;margin:8px 0;background:#fff;' +
+      (dim ? 'opacity:.55;' : '') + '">' +
+      '<div style="flex:1 1 160px;min-width:140px;">' +
+      '<div style="font-weight:bold;font-size:15px;">' + r.name + '</div>' +
+      '<div style="font-size:12px;color:#666;">' + r.gender + '・' + r.university + '・' + nights + '</div></div>' +
+      '<select data-lodging-id="' + r.id + '" style="flex:1 1 180px;min-width:160px;padding:8px;font-size:14px;">' +
+      opts + '</select></div>';
+  };
+  var html = staying.map(function (r) { return rowHtml(r, false); }).join('');
+  if (notStaying.length) {
+    html += '<p class="note" style="margin:14px 0 2px;">宿泊しない人</p>' +
+      notStaying.map(function (r) { return rowHtml(r, true); }).join('');
+  }
+  el.innerHTML = html || '<p class="note">宿泊する登録者はまだいません。</p>';
+  if (typeof renderLodgingErrors === 'function') renderLodgingErrors();
   el.querySelectorAll('select[data-lodging-id]').forEach(function (sel) {
     sel.onchange = function () {
       google.script.run
@@ -1469,7 +1405,219 @@ function renderLodgingList() {
 document.getElementById('saveFacilities').onclick = function () {
   var list = collectFacilities();
   google.script.run
-    .withSuccessHandler(function () { lodgingMsg('宿泊先を保存しました。'); loadFacilities(); })
+    .withSuccessHandler(function () { lodgingMsg('宿泊先を保存しました。'); loadFacilities();
+document.querySelectorAll('input[name="assignMode"]').forEach(function (r) {
+  r.onchange = function () {
+    document.getElementById('autoArea').style.display = r.value === 'auto' ? '' : 'none';
+    document.getElementById('manualArea').style.display = r.value === 'manual' ? '' : 'none';
+    if (r.value === 'manual') renderLodgingErrors();
+  };
+});
+var saveAvailBtn = document.getElementById('saveAvail');
+if (saveAvailBtn) saveAvailBtn.onclick = function () {
+  ['拠点', 'ときわ2階', 'ときわ本宅'].forEach(function (name) {
+    var v = collectAvail(name);
+    PROGRESS['avail_' + name] = v;
+    google.script.run
+      .withFailureHandler(function (e) { lodgingMsg('エラー: ' + e.message); })
+      .saveProgressValue(EVENT_ID, 'avail_' + name, v, PASSCODE);
+  });
+  lodgingMsg('使える期間を保存しました。');
+};
+var addFacSaveBtn = document.getElementById('addFacilitySave');
+if (addFacSaveBtn) addFacSaveBtn.onclick = function () {
+  var name = document.getElementById('newFacName').value.trim();
+  var cap = +document.getElementById('newFacCap').value || 0;
+  if (!name) { lodgingMsg('場所名を入力してください。'); return; }
+  facilities = collectFacilities();
+  if (!facilities.some(function (f) { return f.name === name; })) {
+    facilities.push({ name: name, capacity: cap });
+  }
+  google.script.run
+    .withSuccessHandler(function () {
+      PROGRESS['avail_' + name] = collectAvail('__new__');
+      google.script.run.saveProgressValue(EVENT_ID, 'avail_' + name, PROGRESS['avail_' + name], PASSCODE);
+      PROGRESS['lodging4ok'] = 'OK';
+      google.script.run.saveProgressValue(EVENT_ID, 'lodging4ok', 'OK', PASSCODE);
+      lodgingMsg('追加の宿泊施設を保存しました。割り振りに進めます。');
+      loadFacilities();
+      updateAssignArea();
+    })
+    .withFailureHandler(function (e) { lodgingMsg('エラー: ' + e.message); })
+    .saveLodgingFacilities(facilities, PASSCODE);
+};
+
+
+
+var PROGRESS = {};
+function availChecksHtml(name, saved) {
+  var dates = (CONFIG && CONFIG.lodgingDates) || [];
+  var sel = String(saved || '').split(',').filter(function (d) { return d; });
+  var html = dates.map(function (d) {
+    var p = d.split('-');
+    return '<label style="margin-right:10px;"><input type="checkbox" data-avail="' + name + '" value="' + d + '"' +
+      (sel.indexOf(d) >= 0 ? ' checked' : '') + '> ' + (+p[1]) + '/' + (+p[2]) + '泊</label>';
+  }).join('');
+  html += '<label><input type="checkbox" data-avail-none="' + name + '"' +
+    (saved === '使えない' ? ' checked' : '') + '> 使えない</label>';
+  return html;
+}
+function renderAvailForms() {
+  var el = document.getElementById('availForms');
+  if (!el) return;
+  el.innerHTML = ['拠点', 'ときわ2階', 'ときわ本宅'].map(function (name) {
+    return '<div style="margin:8px 0;"><b>' + name + '</b>が使える期間<br>' +
+      availChecksHtml(name, PROGRESS['avail_' + name]) + '</div>';
+  }).join('');
+  var nf = document.getElementById('newFacAvail');
+  if (nf) nf.innerHTML = availChecksHtml('__new__', '');
+}
+function collectAvail(name) {
+  var none = document.querySelector('[data-avail-none="' + name + '"]');
+  if (none && none.checked) return '使えない';
+  var vals = [];
+  document.querySelectorAll('[data-avail="' + name + '"]:checked').forEach(function (cb) { vals.push(cb.value); });
+  return vals.join(',');
+}
+function updateAssignArea() {
+  var ok = document.querySelector('input[name="lodgingOk"]:checked');
+  var area = document.getElementById('assignArea');
+  var ng = document.getElementById('lodgingNgNote');
+  if (ng) ng.style.display = (ok && ok.value === 'NG') ? '' : 'none';
+  if (area) area.style.display = (ok && ok.value === 'OK') || PROGRESS['lodging4ok'] ? '' : 'none';
+}
+function lodgingValidationErrors() {
+  var errors = [];
+  var byFac = {};
+  REGISTRATIONS.forEach(function (r) {
+    if (!r.lodging) return;
+    (byFac[r.lodging] = byFac[r.lodging] || []).push(r);
+  });
+  facilities.forEach(function (f) {
+    var list = byFac[f.name] || [];
+    if (f.capacity && list.length > f.capacity) {
+      errors.push(f.name + 'が定員超過です（' + list.length + '/' + f.capacity + '人）');
+    }
+    var g = {};
+    list.forEach(function (r) { g[r.gender] = true; });
+    if (g['男性'] && g['女性']) errors.push(f.name + 'に異性が同室しています');
+  });
+  var tokiwa = (byFac['ときわ本宅'] || []).concat(byFac['ときわ2階'] || []);
+  var tg = {};
+  tokiwa.forEach(function (r) { tg[r.gender] = true; });
+  if (tg['男性'] && tg['女性']) {
+    errors.push('ときわ本宅とときわ2階に異性が含まれています（お風呂は拠点とときわ本宅にしかありません）');
+  }
+  return errors;
+}
+function renderLodgingErrors() {
+  var el = document.getElementById('lodgingErrors');
+  if (!el) return;
+  var errors = lodgingValidationErrors();
+  el.innerHTML = errors.length
+    ? '<div style="background:#fdecea;border:1px solid #f0b4ae;color:#8a1f16;border-radius:10px;padding:10px 12px;margin:8px 0;">⚠️ ' +
+      errors.join('<br>⚠️ ') + '</div>'
+    : '';
+}
+function renderCancelAlert() {
+  var el = document.getElementById('cancelAlert');
+  if (!el) return;
+  var list = (typeof CANCELLED !== 'undefined' ? CANCELLED : []);
+  if (!list.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  el.innerHTML = '⚠️ キャンセルが出ています：' +
+    list.map(function (r) { return r.name; }).join('、') +
+    '<br>宿泊先や人数の変更を、LINE等で関係者に伝えてください。';
+}
+
+// 参加者表ガイド（募集期限・PDF）
+function renderRecruitDeadline(value) {
+  var input = document.getElementById('recruitDeadline');
+  var status = document.getElementById('recruitDeadlineStatus');
+  if (!input || !status) return;
+  input.value = value || '';
+  if (!value) { status.textContent = '募集期限は未設定です。'; return; }
+  var d = new Date(value);
+  var label = isNaN(d.getTime()) ? value
+    : (d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+       ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2));
+  status.textContent = '募集期限：' + label +
+    (d.getTime() < Date.now() ? '（募集終了）' : '（募集中）');
+}
+function saveRecruitDeadlineUI(value) {
+  var msg = document.getElementById('msgRecruit');
+  google.script.run
+    .withSuccessHandler(function () {
+      PROGRESS['recruitDeadline'] = value;
+      renderRecruitDeadline(value);
+      msg.textContent = value ? '募集期限を保存しました。' : '募集期限を消しました。';
+    })
+    .withFailureHandler(function (e) { msg.textContent = 'エラー: ' + e.message; })
+    .saveProgressValue(EVENT_ID, 'recruitDeadline', value, PASSCODE);
+}
+var saveRecruitBtn = document.getElementById('saveRecruitDeadline');
+if (saveRecruitBtn) saveRecruitBtn.onclick = function () {
+  var value = document.getElementById('recruitDeadline').value;
+  if (!value) {
+    document.getElementById('msgRecruit').textContent = '期限の日時を選んでください。';
+    return;
+  }
+  saveRecruitDeadlineUI(value);
+};
+var clearRecruitBtn = document.getElementById('clearRecruitDeadline');
+if (clearRecruitBtn) clearRecruitBtn.onclick = function () { saveRecruitDeadlineUI(''); };
+var participantsPdfBtn = document.getElementById('participantsPdfBtn');
+if (participantsPdfBtn) participantsPdfBtn.onclick = function () {
+  var msg = document.getElementById('msgParticipantsPdf');
+  msg.textContent = 'PDFを作成中…';
+  google.script.run
+    .withSuccessHandler(function (res) {
+      var bin = atob(res.base64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      var a = document.createElement('a');
+      a.href = url; a.download = res.filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      msg.textContent = 'PDFを作成しました：' + res.filename;
+    })
+    .withFailureHandler(function (e) { msg.textContent = 'PDF作成に失敗しました: ' + e.message; })
+    .getParticipantsPdf(EVENT_ID);
+};
+
+var lodgingPdfBtn = document.getElementById('lodgingPdfBtn');
+if (lodgingPdfBtn) lodgingPdfBtn.onclick = function () {
+  document.body.classList.add('print-lodging');
+  window.print();
+  setTimeout(function () { document.body.classList.remove('print-lodging'); }, 500);
+};
+function loadProgress() {
+  google.script.run.withSuccessHandler(function (prog) {
+    PROGRESS = prog || {};
+    document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) {
+      r.checked = PROGRESS['lodgingOk'] === r.value;
+      r.onchange = function () {
+        PROGRESS['lodgingOk'] = r.value;
+        updateAssignArea();
+        google.script.run.saveProgressValue(EVENT_ID, 'lodgingOk', r.value, PASSCODE);
+      };
+    });
+    renderAvailForms();
+    updateAssignArea();
+    renderRecruitDeadline(PROGRESS['recruitDeadline'] || '');
+    document.querySelectorAll('[data-progress]').forEach(function (cb) {
+      cb.checked = prog[cb.getAttribute('data-progress')] === true;
+      cb.onchange = function () {
+        google.script.run
+          .withFailureHandler(function (e) { lodgingMsg('エラー: ' + e.message); cb.checked = !cb.checked; })
+          .saveProgress(EVENT_ID, cb.getAttribute('data-progress'), cb.checked, PASSCODE);
+      };
+    });
+  }).getProgress(EVENT_ID);
+}
+loadProgress();
+ })
     .withFailureHandler(function (e) { lodgingMsg('エラー: ' + e.message); })
     .saveLodgingFacilities(list, PASSCODE);
 };

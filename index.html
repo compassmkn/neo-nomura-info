@@ -1489,6 +1489,13 @@ function updateAssignArea() {
   if (ng) ng.style.display = (ok && ok.value === 'NG') ? '' : 'none';
   if (area) area.style.display = (ok && ok.value === 'OK') || PROGRESS['lodging4ok'] ? '' : 'none';
 }
+document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) {
+  r.addEventListener('change', function () {
+    PROGRESS['lodgingOk'] = r.value;
+    updateAssignArea();
+    google.script.run.saveProgressValue(EVENT_ID, 'lodgingOk', r.value, PASSCODE);
+  });
+});
 function lodgingValidationErrors() {
   var errors = [];
   var byFac = {};
@@ -1600,11 +1607,6 @@ function loadProgress() {
     PROGRESS = prog || {};
     document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) {
       r.checked = PROGRESS['lodgingOk'] === r.value;
-      r.onchange = function () {
-        PROGRESS['lodgingOk'] = r.value;
-        updateAssignArea();
-        google.script.run.saveProgressValue(EVENT_ID, 'lodgingOk', r.value, PASSCODE);
-      };
     });
     renderAvailForms();
     updateAssignArea();

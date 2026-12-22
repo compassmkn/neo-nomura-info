@@ -149,8 +149,8 @@
     <label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;font-weight:bold;margin:0 0 10px;"><input type="checkbox" data-progress="lodging3" style="margin-top:3px;"><span>3. 拠点、ときわ本宅、ときわ2階が使えて、人数的に収まる場合は、割り振りを実施。ここで、お風呂は拠点とときわ本宅にしかないため、ときわ本宅とときわ2階は原則同性となるように注意。（このシステムでは割り振りを実行すると個別スケジュール、全体スケジュールに反映され、登録メールアドレスに通知されます）</span></label>
     <div id="cancelAlert" style="display:none;background:#fdecea;border:1px solid #f0b4ae;color:#8a1f16;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px;"></div>
     <p>拠点、ときわ2階、ときわ本宅だけで
-      <label style="display:inline-flex;align-items:center;gap:2px;margin-right:14px;"><input type="radio" name="lodgingOk" value="OK" onchange="lodgingOkChanged(this)">OK</label>
-      <label style="display:inline-flex;align-items:center;gap:2px;"><input type="radio" name="lodgingOk" value="NG" onchange="lodgingOkChanged(this)">NG</label>
+      <label style="display:inline-flex;align-items:center;gap:2px;margin-right:14px;"><input type="radio" name="lodgingOk" value="OK" onchange="lodgingOkChanged(this)" onclick="lodgingOkChanged(this)">OK</label>
+      <label style="display:inline-flex;align-items:center;gap:2px;"><input type="radio" name="lodgingOk" value="NG" onchange="lodgingOkChanged(this)" onclick="lodgingOkChanged(this)">NG</label>
     </p>
     <p class="note" id="lodgingNgNote" style="display:none;">NGの場合は4に進んでください。</p>
     <div id="assignArea" style="display:none;">
@@ -1892,6 +1892,7 @@ document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) {
 });
 
 function lodgingOkChanged(r) {
+  if (typeof PROGRESS === 'undefined') PROGRESS = {};
   PROGRESS['lodgingOk'] = r.value;
   updateAssignArea();
   if (EVENT_ID && PASSCODE) {

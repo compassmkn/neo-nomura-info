@@ -39,6 +39,12 @@
   </div>
 
   <div class="card">
+    <label class="title" for="email">メールアドレス</label>
+    <input type="email" id="email" placeholder="例：yamada@example.com">
+    <p class="note">登録・キャンセル・宿泊場所・交通・お手伝い・お風呂・個別スケジュールの変更をお知らせします。</p>
+  </div>
+
+  <div class="card">
   </div>
 
   <div class="card">
@@ -343,6 +349,7 @@ document.getElementById('submitBtn').onclick = function () {
   });
   var data = {
     name: document.getElementById('name').value,
+    email: document.getElementById('email').value,
     gender: document.getElementById('gender').value,
     university: uni,
     otherUniversity: document.getElementById('otherUniversity').value,
@@ -354,6 +361,7 @@ document.getElementById('submitBtn').onclick = function () {
     eventId: window.EVENT_ID || ''
   };
   if (!data.name.trim()) return showMsg('名前を入力してください', false);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) return showMsg('メールアドレスを入力してください', false);
   if (uni === 'そのほか' && !data.otherUniversity.trim()) return showMsg('大学名を入力してください', false);
   if (!data.activityDates.length) return showMsg('活動参加日を1日以上選択してください', false);
   if (uni !== 'そのほか') {
@@ -380,7 +388,7 @@ document.getElementById('submitBtn').onclick = function () {
   btn.disabled = true;
   google.script.run
     .withSuccessHandler(function (res) {
-      showMsg('登録が完了しました。', true);
+      showMsg('登録が完了しました。確認メールを送りました。', true);
       btn.disabled = false;
     })
     .withFailureHandler(function (e) {

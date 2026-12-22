@@ -227,6 +227,7 @@
     <select id="editRegSelect"></select>
     <button id="deleteReg" style="background:#b03a3a;color:#fff;">この参加者を削除</button>
     <label>名前</label><input id="editName" type="text">
+    <label>メールアドレス</label><input id="editEmail" type="email">
     <label>性別</label>
     <select id="editGender">
       <option>男性</option><option>女性</option><option>その他</option><option>回答しない</option>
@@ -745,8 +746,13 @@ function renderTables() {
   document.getElementById('tableParticipants').innerHTML =
     tableHtml(['名前', '大学', '学年'].concat(dates.map(mdOf)), pRows) +
     (CANCELLED.length
-      ? '<h3>キャンセル者</h3>' + tableHtml(['名前', '大学', '学年'],
-          CANCELLED.map(function (r) { return [r.name, r.university, r.grade]; }))
+      ? '<h3>キャンセル者</h3>' + tableHtml(['名前', '大学', '学年'].concat(EDIT_MODE ? [''] : []),
+          CANCELLED.map(function (r) {
+            var row = [r.name, r.university, r.grade];
+            if (EDIT_MODE) row.push('<button data-cancelled-delete="' + r.id +
+              '" style="background:#b03a3a;color:#fff;">削除</button>');
+            return row;
+          }))
       : '');
 
   // お手伝いスケジュール（管理者追加事項を全員分集約）
@@ -794,6 +800,9 @@ function renderTables() {
   document.querySelectorAll('[data-help-edit]').forEach(function (btn) {
     btn.onclick = function () { editHelpGroup(+btn.getAttribute('data-help-edit')); };
   });
+  document.querySelectorAll('[data-cancelled-delete]').forEach(function (btn) {
+    btn.onclick = function () { deleteCancelled(btn.getAttribute('data-cancelled-delete')); };
+  });
 }
 
 
@@ -812,6 +821,7 @@ function checkedDates(elId) {
 function renderEditForm(r) {
   if (!r || !CONFIG) return;
   document.getElementById('editName').value = r.name;
+  document.getElementById('editEmail').value = r.email || '';
   document.getElementById('editGender').value = r.gender || '回答しない';
   document.getElementById('editUniversity').value = r.university;
   document.getElementById('editUniversityOther').value = r.universityOther || '';
@@ -881,6 +891,7 @@ document.getElementById('saveEdit').onclick = function () {
     .withFailureHandler(function (e) { msg.textContent = '保存に失敗しました: ' + e.message; })
     .updateRegistration(r.id, {
       name: document.getElementById('editName').value,
+      email: document.getElementById('editEmail').value,
       gender: document.getElementById('editGender').value,
       university: document.getElementById('editUniversity').value,
       universityOther: document.getElementById('editUniversityOther').value,
@@ -1107,6 +1118,19 @@ function renderHelpForm() {
       return '<option value="' + d + '">' + mdOf(d) + '</option>';
     }).join('');
   }
+}
+function deleteCancelled(id) {
+  var r = CANCELLED.filter(function (x) { return x.id === id; })[0];
+  if (!r) return;
+  if (!confirm(r.name + ' さん（' + r.university + '・' + r.grade +
+      '）のキャンセル登録を削除します。元に戻せません。よろしいですか？')) return;
+  google.script.run
+    .withSuccessHandler(function (res) {
+      alert(res.name + ' さんのキャンセル登録を削除しました。');
+      loadRegistrations();
+    })
+    .withFailureHandler(function (e) { alert('削除に失敗しました: ' + e.message); })
+    .deleteRegistration(r.id, PASSCODE);
 }
 var EDITING_HELP_LINE = '';
 function editHelpGroup(i) {

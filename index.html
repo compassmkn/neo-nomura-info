@@ -124,7 +124,8 @@
     <div id="tableTimeline" style="overflow-x:auto;"></div>
   </div>
 <div class="card" data-tab="lodging">
-    <h2>宿泊手配の進め方</h2>
+    
+<label data-edit-only="1" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging1" style="margin-top:3px;"><span>1. そのイベントにおける宿泊の責任者を入力</span></label>
 <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-lodging">（未設定）</b></p>
     <div data-edit-only="1" style="margin-top:10px;">
       <input type="text" id="managerInput-lodging" placeholder="責任者の名前">
@@ -132,29 +133,32 @@
     </div>
 
 <div data-edit-only="1">
-<div id="cancelAlert"></div>
+
   
-<div id="lodgingGuide" style="background:#f4f8f4;border:1px solid #cfe0cf;border-radius:12px;padding:12px 14px;margin:10px 0;">
-  <h3 style="margin:0 0 8px;">宿泊の進め方</h3>
-  <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging1" style="margin-top:3px;"><span>1. そのイベントにおける宿泊の責任者を入力</span></label>
+</div>
+</div>
+<div class="card" data-tab="lodging" data-edit-only="1">
+  
+  
   <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging2" style="margin-top:3px;"><span>2. あゆさん（LINE表示名：井上愛友(Ayu)）に拠点が使える期間を、すぐるさん（LINE表示名：スグル）にときわ本宅・ときわ2階が使える期間を確認する。（「何月何日から何日まで最大何人でお借りしたいです」みたいにLINEすればOK）</span></label>
 <div id="availForms"></div>
 <button id="saveAvail">使える期間を保存</button><div id="availMsg" class="msg"></div>
+</div>
+<div class="card" data-tab="lodging" data-edit-only="1">
   <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging3" style="margin-top:3px;"><span>3. 拠点、ときわ本宅、ときわ2階が使えて、人数的に収まる場合は、割り振りを実施。ここで、お風呂は拠点とときわ本宅にしかないため、ときわ本宅とときわ2階は原則同性となるように注意。（このシステムでは割り振りを実行すると個別スケジュール、全体スケジュールに反映され、登録メールアドレスに通知されます）</span></label>
 <div><label style="margin-right:12px;"><input type="radio" name="lodgingOk" value="ok">拠点、ときわ2階、ときわ本宅だけで OK</label><label><input type="radio" name="lodgingOk" value="ng">NG</label></div>
 <p id="ngGuide" class="note" style="display:none;">NGの場合は4へ進んでください。</p>
-<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging4" style="margin-top:3px;"><span>4. 追加の宿泊施設が必要な場合、大人（上記2人に加えて、増田さん（LINE表示名：増田崇人）など）に相談の上、確保できればシステムに上限人数と合わせて追加し、割り振りを実施。</span></label>
-<div><input type="text" id="extraName" placeholder="追加施設の場所名"><div id="extraAvail"></div><input type="number" id="extraCapacity" placeholder="定員" min="1" style="width:80px;"><button id="saveExtra">追加施設を保存</button><div id="extraMsg" class="msg"></div></div>
+
+
   
   
-</div>
     <div id="assignArea" style="display:none;">
 <div><label style="margin-right:12px;"><input type="radio" name="assignMode" value="auto" checked>自動で割り振る</label><label><input type="radio" name="assignMode" value="manual">手動で決める</label></div>
 <div id="autoArea">
-<p class="note">宿泊先と定員を入力してください。追加・変更したら保存してください。</p>
-    <div id="facilityForms"></div>
-    <button id="addFacility">宿泊先を追加</button>
-    <button id="saveFacilities">宿泊先を保存</button>
+
+    
+    
+    
     <p class="note">男女が同じ部屋にならないよう、宿泊する登録者全員を自動で割り振ります。</p>
     <button id="autoAssign">自動で割り振る</button>
     <div id="lodgingResult"></div>
@@ -163,12 +167,25 @@
 <h3>手動修正</h3>
 <div id="manualErrors"></div>
     <div id="lodgingList"></div>
+<div id="cancelAlert"></div>
 </div>
 </div>
-<div style="background:#f4f8f4;border:1px solid #cfe0cf;border-radius:12px;padding:12px 14px;margin:10px 0;">
+</div>
+<div class="card" data-tab="lodging" data-edit-only="1">
+<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging4" style="margin-top:3px;"><span>4. 追加の宿泊施設が必要な場合、大人（上記2人に加えて、増田さん（LINE表示名：増田崇人）など）に相談の上、確保できればシステムに上限人数と合わせて追加し、割り振りを実施。</span></label>
+<div><input type="text" id="extraName" placeholder="追加施設の場所名"><div id="extraAvail"></div><input type="number" id="extraCapacity" placeholder="定員" min="1" style="width:80px;"><button id="saveExtra">追加施設を保存</button><div id="extraMsg" class="msg"></div></div>
+<p class="note">宿泊先と定員を入力してください。追加・変更したら保存してください。</p>
+<div id="facilityForms"></div>
+<button id="addFacility">宿泊先を追加</button>
+<button id="saveFacilities">宿泊先を保存</button>
+</div>
+<div>
+</div>
+</div>
 
-<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging5" style="margin-top:3px;"><span>5. 上の宿泊表を「宿泊表をPDF化」からPDF化の上、野村統括グルラ、イベントグルラに共有</span></label>
-<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging6" style="margin-top:3px;"><span>6. キャンセルが出たら対応してください。LINE等で人数変更を伝える。</span></label>
+
+
+
 </div>
 </div>
   </div>
@@ -183,6 +200,14 @@
 <button id="lodgingPdfBtn">宿泊表をPDF化</button>
   
     <div id="tableLodging" style="overflow-x:auto;"></div>
+</div>
+<div class="card" data-tab="lodging" data-edit-only="1">
+<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging5" style="margin-top:3px;"><span>5. 上の宿泊表を「宿泊表をPDF化」からPDF化の上、野村統括グルラ、イベントグルラに共有</span></label>
+</div>
+<div class="card" data-tab="lodging" data-edit-only="1">
+<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;"><input type="checkbox" data-progress="lodging6" style="margin-top:3px;"><span>6. キャンセルが出たら対応してください。LINE等で人数変更を伝える。</span></label>
+</div>
+<div>
   </div>
     <div class="card" data-tab="transport">
     <p style="margin:0;font-size:13px;color:#555;">今回の責任者：<b id="manager-transport">（未設定）</b></p>

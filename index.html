@@ -3,15 +3,12 @@
 <head>
 <meta charset="utf-8">
 <style>
-  * { box-sizing: border-box; }
-  html, body { max-width: 100%; overflow-x: hidden; }
   body { font-family: sans-serif; margin: 0; overflow-x: hidden; background: #f5f7f4; color: #222; }
-  .wrap { width: 100%; max-width: 720px; margin: 0 auto; padding: 16px; box-sizing: border-box; overflow-x: hidden; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px; box-sizing: border-box; }
   h1 { font-size: 20px; }
-  .card { width: 100%; background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-sizing: border-box; max-width: 100%; overflow-x: hidden;
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-sizing: border-box; max-width: 100%; overflow: hidden;
           box-shadow: 0 1px 4px rgba(0,0,0,.08); }
   h2 { font-size: 16px; margin-top: 0; }
-  #tableTimeline, #tableParticipants, #tableLodging, #tableTransport, #tableHelp, #tableBath { max-width: 100%; overflow-x: auto; box-sizing: border-box; }
   .cal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
   .cal-head button { padding: 6px 12px; border: 1px solid #bbb; background: #fff;
     border-radius: 8px; cursor: pointer; }
@@ -70,7 +67,7 @@
   <h1 id="topTitle" style="cursor:pointer;" title="トップに戻る">NEOのむら 野村訪問info</h1>
   <div id="modeSelect" class="card">
     <h2 style="margin:0 0 8px;">参加者むけ</h2>
-    <button id="modeRegister" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベント参加を登録する</button>
+    <div id="registerEventList"><p class="note" style="margin:6px 0;">募集中のイベントを読み込み中…</p></div>
     <button id="modeCancel" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベント参加をキャンセルする</button>
     <button id="modeView" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">イベントの情報を確認する</button>
     <h2 style="margin:16px 0 8px;">管理者むけ</h2>
@@ -307,6 +304,8 @@
     <button id="deleteReg" style="background:#b03a3a;color:#fff;">この参加者を削除</button>
     <label>名前</label><input id="editName" type="text">
     <label>メールアドレス</label><input id="editEmail" type="email">
+    <label>希望出発日時（交通検索）</label><input id="editWishGo" type="datetime-local">
+    <label>希望到着日時（交通検索）</label><input id="editWishBack" type="datetime-local">
     <label>性別</label>
     <select id="editGender">
       <option>男性</option><option>女性</option><option>その他</option><option>回答しない</option>
@@ -324,8 +323,6 @@
     <label>宿泊日</label><div id="editLodging"></div>
     <label>交通ルート</label><div id="editRoutes"></div>
     <label>交通ルート（自由入力・そのほか）</label><textarea id="editFreeRoute" rows="2"></textarea>
-      <label>希望出発日時（交通検索）</label><input id="editWishGoTime" type="datetime-local">
-      <label>希望到着日時（交通検索）</label><input id="editWishBackTime" type="datetime-local">
     <button class="save" id="saveEdit">修正を保存</button>
     <div class="msg" id="msgReg"></div>
   </div>
@@ -621,6 +618,8 @@ function loadRegistrations() {
     if (typeof renderLodgingList === 'function') renderLodgingList();
     if (typeof renderTables === 'function') renderTables();
     if (typeof renderHelpForm === 'function') renderHelpForm();
+  if (typeof renderAvailForms === 'function') renderAvailForms();
+  if (typeof updateAssignArea === 'function') updateAssignArea();
   }).getRegistrations(EVENT_ID);
 }
 function currentReg() {
@@ -905,6 +904,8 @@ function renderEditForm(r) {
   if (!r || !CONFIG) return;
   document.getElementById('editName').value = r.name;
   document.getElementById('editEmail').value = r.email || '';
+  document.getElementById('editWishGo').value = r.wishGoTime || '';
+  document.getElementById('editWishBack').value = r.wishBackTime || '';
   document.getElementById('editGender').value = r.gender || '回答しない';
   document.getElementById('editUniversity').value = r.university;
   document.getElementById('editUniversityOther').value = r.universityOther || '';
@@ -912,8 +913,6 @@ function renderEditForm(r) {
   dateChecks('editActivity', CONFIG.activityDates, (r.activityDates || '').split(', '));
   dateChecks('editLodging', CONFIG.lodgingDates, (r.lodgingDates || '').split(', '));
   document.getElementById('editFreeRoute').value = r.freeRoute || '';
-  document.getElementById('editWishGoTime').value = r.wishGoTime || '';
-  document.getElementById('editWishBackTime').value = r.wishBackTime || '';
   renderEditRoutes(r);
 }
 function renderEditRoutes(r) {
@@ -977,6 +976,8 @@ document.getElementById('saveEdit').onclick = function () {
     .updateRegistration(r.id, {
       name: document.getElementById('editName').value,
       email: document.getElementById('editEmail').value,
+      wishGoTime: document.getElementById('editWishGo').value,
+      wishBackTime: document.getElementById('editWishBack').value,
       gender: document.getElementById('editGender').value,
       university: document.getElementById('editUniversity').value,
       universityOther: document.getElementById('editUniversityOther').value,
@@ -984,9 +985,7 @@ document.getElementById('saveEdit').onclick = function () {
       activityDates: checkedDates('editActivity'),
       lodgingDates: checkedDates('editLodging'),
       routes: routes,
-      freeRoute: document.getElementById('editFreeRoute').value,
-    wishGoTime: document.getElementById('editWishGoTime').value,
-    wishBackTime: document.getElementById('editWishBackTime').value
+      freeRoute: document.getElementById('editFreeRoute').value
     }, PASSCODE);
 };
 
@@ -1088,9 +1087,47 @@ document.getElementById('topTitle').onclick = function () {
 document.getElementById('modeCancel').onclick = function () {
   CANCEL_MODE = true; EDIT_MODE = false; applyMode();
 };
-document.getElementById('modeRegister').onclick = function () {
-  REGISTER_MODE = true; EDIT_MODE = false; applyMode();
-};
+// トップの参加者むけ：イベントごとに「○○の参加を登録」＋募集ステータス
+function renderRegisterEvents(events) {
+  var box = document.getElementById('registerEventList');
+  if (!box) return;
+  box.innerHTML = '';
+  (events || []).forEach(function (e) {
+    var deadline = e.recruitDeadline || '';
+    var ended = deadline && new Date(deadline + ':00+09:00').getTime() < Date.now();
+    var status;
+    if (ended) status = '募集期間終了済み';
+    else if (deadline) {
+      var d = new Date(deadline + ':00+09:00');
+      status = '募集中（期限：' + d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() +
+        ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '）';
+    } else status = '募集中';
+    var btn = document.createElement('button');
+    btn.style.cssText = 'font-size:16px;padding:12px 20px;display:block;margin:6px 0;text-align:left;';
+    btn.textContent = e.name + 'の参加を登録（' + status + '）';
+    if (ended) {
+      btn.disabled = true;
+      btn.style.opacity = '0.55';
+    } else {
+      btn.onclick = function () {
+        var onGas = location.hostname.indexOf('google') >= 0;
+        location.href = (onGas ? '' : 'register.html') + '?event=' + encodeURIComponent(e.id);
+      };
+    }
+    box.appendChild(btn);
+  });
+  if (!events || !events.length) {
+    box.innerHTML = '<p class="note" style="margin:6px 0;">募集中のイベントはありません。</p>';
+  }
+}
+try {
+  var cachedEvents = localStorage.getItem('neoEvents');
+  if (cachedEvents) renderRegisterEvents(JSON.parse(cachedEvents));
+} catch (e) {}
+google.script.run.withSuccessHandler(function (events) {
+  try { localStorage.setItem('neoEvents', JSON.stringify(events)); } catch (e) {}
+  renderRegisterEvents(events);
+}).getEvents();
 document.getElementById('modeView').onclick = function () {
   EDIT_MODE = false; applyMode();
 };
@@ -1488,17 +1525,30 @@ function collectAvail(name) {
   document.querySelectorAll('[data-avail="' + name + '"]:checked').forEach(function (cb) { vals.push(cb.value); });
   return vals.join(',');
 }
+
+document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) {
+  r.addEventListener('change', function () {
+    PROGRESS['lodgingOk'] = r.value;
+    updateAssignArea();
+    if (EVENT_ID && PASSCODE) {
+      google.script.run.saveProgressValue(EVENT_ID, 'lodgingOk', r.value, PASSCODE);
+    }
+  });
+});
+
+function lodgingOkChanged(r) {
+  PROGRESS['lodgingOk'] = r.value;
+  updateAssignArea();
+  if (EVENT_ID && PASSCODE) {
+    google.script.run.saveProgressValue(EVENT_ID, 'lodgingOk', r.value, PASSCODE);
+  }
+}
 function updateAssignArea() {
   var ok = document.querySelector('input[name="lodgingOk"]:checked');
   var area = document.getElementById('assignArea');
   var ng = document.getElementById('lodgingNgNote');
   if (ng) ng.style.display = (ok && ok.value === 'NG') ? '' : 'none';
   if (area) area.style.display = (ok && ok.value === 'OK') || PROGRESS['lodging4ok'] ? '' : 'none';
-}
-function lodgingOkChanged(r) {
-  PROGRESS['lodgingOk'] = r.value;
-  updateAssignArea();
-  google.script.run.saveProgressValue(EVENT_ID, 'lodgingOk', r.value, PASSCODE);
 }
 function lodgingValidationErrors() {
   var errors = [];
@@ -1611,6 +1661,11 @@ function loadProgress() {
     PROGRESS = prog || {};
     document.querySelectorAll('input[name="lodgingOk"]').forEach(function (r) {
       r.checked = PROGRESS['lodgingOk'] === r.value;
+      r.onchange = function () {
+        PROGRESS['lodgingOk'] = r.value;
+        updateAssignArea();
+        google.script.run.saveProgressValue(EVENT_ID, 'lodgingOk', r.value, PASSCODE);
+      };
     });
     renderAvailForms();
     updateAssignArea();
@@ -1653,8 +1708,6 @@ loadFacilities();
 function loadAdminConfig() {
 google.script.run.withSuccessHandler(function (config) {
   CONFIG = config;
-  renderAvailForms();
-  updateAssignArea();
   config.activityDates.forEach(function (d) { state['活動'].selected[d] = true; });
   config.lodgingDates.forEach(function (d) { state['宿泊'].selected[d] = true; });
   // 最初の候補日がある月から表示する

@@ -349,11 +349,11 @@
   </div>
 
   <div class="card" data-tab="basic">
-    <h2>このイベントの登録リンク</h2>
-    <p class="note" id="eventRegLink"></p>
-    <label>イベント名</label><input type="text" id="eventNameEdit">
-    <button class="save" id="renameEvent">イベント名を変更</button>
-    <div class="msg" id="msgRenameEvent"></div>
+    <h2>基本情報</h2>
+    
+    
+    
+    
   </div>
   <div class="card" data-tab="basic">
     <h2>編集パスワードの変更</h2>
@@ -1077,11 +1077,11 @@ function selectEvent(id, name) {
   }
   document.getElementById('eventSelect').style.display = 'none';
   document.getElementById('tabs').style.display = 'flex';
-  document.getElementById('eventNameEdit').value = name || '';
+  
   var hdr = document.getElementById('eventNameHeader');
   hdr.textContent = name || ''; hdr.style.display = name ? '' : 'none';
   loadManagers();
-  document.getElementById('eventRegLink').textContent =
+  document.getElementById('recruitUrl').value =
     location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID;
   document.getElementById('recruitUrl').value =
     location.origin + location.pathname.replace(/[^/]*$/, '') + 'register.html?event=' + EVENT_ID;
@@ -1484,7 +1484,7 @@ function renderBureauAlerts() {
   });
 }
 
-document.getElementById('modeBasic').onclick = function () {
+function showBasic(){document.getElementById('modeSelect').style.display='none';document.getElementById('eventSelect').style.display='none';document.getElementById('tabs').style.display='flex';loadAdminConfig();showTab('basic');} function openBasic(){BASIC_MODE=true;PENDING_EVENT=null;if(EDIT_MODE&&PASSCODE){showBasic();return;}document.getElementById('passArea').style.display='';document.getElementById('passInput').focus();} document.getElementById('modeBasic').onclick=openBasic; function unusedModeBasic(){
   BASIC_MODE = true; PENDING_EVENT = null;
   document.getElementById('passArea').style.display = '';
   document.getElementById('passInput').focus();
@@ -1495,7 +1495,7 @@ document.getElementById('passSubmit').onclick = function () {
     .withSuccessHandler(function (ok) {
       if (ok) {
         PASSCODE = pass; EDIT_MODE = true;
-        if (PENDING_EVENT && !BASIC_MODE) {
+        if (BASIC_MODE) { showBasic(); } else if (PENDING_EVENT) {
           document.getElementById('modeSelect').style.display = 'none';
           selectEvent(PENDING_EVENT.id, PENDING_EVENT.name);
         } else applyMode();
@@ -1544,16 +1544,16 @@ document.querySelectorAll('[data-manager-save]').forEach(function (btn) {
       .saveManager(EVENT_ID, tab, document.getElementById('managerInput-' + tab).value, PASSCODE);
   };
 });
-document.getElementById('renameEvent').onclick = function () {
-  var msg = document.getElementById('msgRenameEvent');
+if (false) {
+  var msg = {textContent:''};
   google.script.run
     .withSuccessHandler(function () {
       msg.textContent = 'イベント名を変更しました。';
       document.getElementById('eventNameHeader').textContent =
-        document.getElementById('eventNameEdit').value;
+        '';
     })
     .withFailureHandler(function (e) { msg.textContent = '変更に失敗しました: ' + e.message; })
-    .renameEvent(EVENT_ID, document.getElementById('eventNameEdit').value, PASSCODE);
+    ;
 };
 document.getElementById('changePass').onclick = function () {
   var msg = document.getElementById('msgChangePass');
@@ -2149,4 +2149,4 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
 
 <!-- trafficCheckV3: checkTransport chain order + overnight handling (server) -->
 
-<!-- trafficPdfV4: transport PDF grouped/sorted like screen, A4 landscape (server) --><script>let loginMode=''; function showLoginGate(){ const ok=sessionStorage.getItem('nomuraLoginOk')==='1'; document.getElementById('loginGate').style.display=ok?'none':''; document.getElementById('modeSelect').style.display=ok?'':'none'; } function openLoginPass(mode){ loginMode=mode; document.getElementById('loginPassArea').style.display=''; document.getElementById('msgLogin').textContent=''; document.getElementById('loginPassInput').value=''; document.getElementById('loginPassInput').focus(); } document.getElementById('loginToukatsu').onclick=()=>openLoginPass('toukatsu'); document.getElementById('loginOther').onclick=()=>openLoginPass('other'); document.getElementById('loginPassSubmit').onclick=()=>{ const pass=document.getElementById('loginPassInput').value; const msg=document.getElementById('msgLogin'); if(loginMode==='other'){ if(pass==='neo-nomura'){sessionStorage.setItem('nomuraLoginOk','1');showLoginGate();} else{msg.textContent='パスワードが違います';} return; } msg.textContent='確認中...'; google.script.run.withSuccessHandler(ok=>{ if(ok){sessionStorage.setItem('nomuraLoginOk','1');showLoginGate();} else{msg.textContent='パスワードが違います';} }).withFailureHandler(e=>{msg.textContent='エラー: '+e.message;}).verifyPasscode(pass); }; document.getElementById('loginPassInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('loginPassSubmit').click();}); showLoginGate();</script>
+<!-- trafficPdfV4: transport PDF grouped/sorted like screen, A4 landscape (server) --><script>(function(){function fixLodging(){try{var ok=document.querySelector('input[name="lodgingOk"]:checked');var aa=document.getElementById('assignArea');if(aa&&ok)aa.style.display=ok.value==='OK'?'':'none';var am=document.querySelector('input[name="assignMode"]:checked');var au=document.getElementById('autoArea');var ma=document.getElementById('manualArea');if(am&&au&&ma){au.style.display=am.value==='auto'?'':'none';ma.style.display=am.value==='manual'?'':'none';}if(typeof EDIT_MODE!=='undefined'&&EDIT_MODE){document.querySelectorAll('[data-edit-only]').forEach(function(el){if(el.dataset.tab==='lodging'&&typeof CURRENT_TAB!=='undefined'&&CURRENT_TAB!=='lodging')return;el.style.display='';});var af=document.getElementById('availForms');if(af&&!af.querySelector('input[type="checkbox"]')&&typeof renderAvailForms==='function')renderAvailForms();}}catch(e){}}document.addEventListener('change',function(e){if(e.target.name==='lodgingOk'||e.target.name==='assignMode'){setTimeout(fixLodging,50);}},true);setInterval(fixLodging,700);})();</script><script>let loginMode=''; function showLoginGate(){ const ok=sessionStorage.getItem('nomuraLoginOk')==='1'; document.getElementById('loginGate').style.display=ok?'none':''; document.getElementById('modeSelect').style.display=ok?'':'none'; } function openLoginPass(mode){ loginMode=mode; document.getElementById('loginPassArea').style.display=''; document.getElementById('msgLogin').textContent=''; document.getElementById('loginPassInput').value=''; document.getElementById('loginPassInput').focus(); } document.getElementById('loginToukatsu').onclick=()=>openLoginPass('toukatsu'); document.getElementById('loginOther').onclick=()=>openLoginPass('other'); document.getElementById('loginPassSubmit').onclick=()=>{ const pass=document.getElementById('loginPassInput').value; const msg=document.getElementById('msgLogin'); if(loginMode==='other'){ if(pass==='20180707nmr'){sessionStorage.setItem('nomuraLoginOk','1');showLoginGate();} else{msg.textContent='パスワードが違います';} return; } msg.textContent='確認中...'; google.script.run.withSuccessHandler(ok=>{ if(ok){sessionStorage.setItem('nomuraLoginOk','1');showLoginGate();} else{msg.textContent='パスワードが違います';} }).withFailureHandler(e=>{msg.textContent='エラー: '+e.message;}).verifyPasscode(pass); }; document.getElementById('loginPassInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('loginPassSubmit').click();}); showLoginGate();</script>

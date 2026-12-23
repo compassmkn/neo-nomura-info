@@ -65,7 +65,7 @@
 <body>
 <div class="wrap">
   <h1 id="topTitle" style="cursor:pointer;" title="トップに戻る">NEOのむら 野村訪問info</h1>
-  <div id="modeSelect" class="card">
+  <div id="loginGate" class="card"> <button id="loginToukatsu" style="font-size:16px;padding:14px 20px;display:block;width:100%;margin:6px 0;">野村統括の人はこちら</button> <button id="loginOther" style="font-size:16px;padding:14px 20px;display:block;width:100%;margin:6px 0;">野村統括以外の人はこちら</button> <div id="loginPassArea" style="display:none;margin-top:12px;"> <label>パスワード</label> <input type="password" id="loginPassInput"> <button id="loginPassSubmit">ログイン</button> <div class="msg" id="msgLogin"></div> </div> </div> <div id="modeSelect" class="card">
     <div id="topEventList"><p class="note" style="margin:6px 0;">イベントを読み込み中…</p></div>
     <h2 style="margin:16px 0 8px;">管理者むけ</h2>
     <button id="modeBasic" style="font-size:16px;padding:12px 20px;display:block;margin:6px 0;">基本情報</button>
@@ -2149,4 +2149,4 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
 
 <!-- trafficCheckV3: checkTransport chain order + overnight handling (server) -->
 
-<!-- trafficPdfV4: transport PDF grouped/sorted like screen, A4 landscape (server) -->
+<!-- trafficPdfV4: transport PDF grouped/sorted like screen, A4 landscape (server) --><script>let loginMode=''; function showLoginGate(){ const ok=sessionStorage.getItem('nomuraLoginOk')==='1'; document.getElementById('loginGate').style.display=ok?'none':''; document.getElementById('modeSelect').style.display=ok?'':'none'; } function openLoginPass(mode){ loginMode=mode; document.getElementById('loginPassArea').style.display=''; document.getElementById('msgLogin').textContent=''; document.getElementById('loginPassInput').value=''; document.getElementById('loginPassInput').focus(); } document.getElementById('loginToukatsu').onclick=()=>openLoginPass('toukatsu'); document.getElementById('loginOther').onclick=()=>openLoginPass('other'); document.getElementById('loginPassSubmit').onclick=()=>{ const pass=document.getElementById('loginPassInput').value; const msg=document.getElementById('msgLogin'); if(loginMode==='other'){ if(pass==='neo-nomura'){sessionStorage.setItem('nomuraLoginOk','1');showLoginGate();} else{msg.textContent='パスワードが違います';} return; } msg.textContent='確認中...'; google.script.run.withSuccessHandler(ok=>{ if(ok){sessionStorage.setItem('nomuraLoginOk','1');showLoginGate();} else{msg.textContent='パスワードが違います';} }).withFailureHandler(e=>{msg.textContent='エラー: '+e.message;}).verifyPasscode(pass); }; document.getElementById('loginPassInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('loginPassSubmit').click();}); showLoginGate();</script>

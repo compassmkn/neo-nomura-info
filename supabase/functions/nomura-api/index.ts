@@ -58,6 +58,17 @@ async function db(path: string, method = "GET", body?: unknown, prefer?: string)
   return data;
 }
 
+async function resolveEventId(value: unknown) {
+  const raw = String(value ?? "").trim();
+  if (!raw) throw new Error("イベントIDが指定されていません。");
+  const filter = /^[0-9a-f-]{36}$/i.test(raw)
+    ? "id=eq." + encodeURIComponent(raw)
+    : "legacy_event_id=eq." + encodeURIComponent(raw);
+  const rows = await db("events?select=id&" + filter + "&limit=1") as Array<{ id: string }>;
+  if (!rows.length) throw new Error("イベントが見つかりません。");
+  return rows[0].id;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
@@ -90,6 +101,24 @@ Deno.serve(async (req: Request) => {
     if (fn === "getEvents") {
       const rows = await db("events?select=id,legacy_event_id,name,starts_on,ends_on,registration_deadline,status&order=starts_on.asc.nullslast");
       return json({ ok: true, result: rows });
+    }
+    if (fn === "getProgress") {
+      const eventId = await resolveEventId(args[0]);
+      const rows = await db("event_progress?select=progress_key,value&event_id=eq." + eventId) as Array<{ progress_key: string; value: unknown }>;
+      const result: Record<string, unknown> = {};
+      for (const row of rows) result[row.progress_key] = row.value;
+      return json({ ok: true, result });
+    }
+    if (fn === "saveProgressValue" || fn === "saveProgress") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const eventId = await resolveEventId(args[0]);
+      const key = String(args[1] ?? "").trim();
+      if (!key || key.length > 120) return json({ ok: false, error: "保存キーが不正です。" }, 400);
+      const value = args[2] === undefined ? null : args[2];
+      await db("event_progress?on_conflict=event_id,progress_key", "POST",
+        { event_id: eventId, progress_key: key, value },
+        "resolution=merge-duplicates,return=minimal");
+      return json({ ok: true, result: true });
     }
     if (fn === "createEvent") {
       if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);

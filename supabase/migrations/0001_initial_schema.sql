@@ -225,3 +225,53 @@ alter table public.schedule_notes add constraint notes_participant_event_fk
   foreign key (participant_id, event_id) references public.participants(id, event_id) on delete cascade;
 alter table public.change_requests add constraint change_request_participant_event_fk
   foreign key (participant_id, event_id) references public.participants(id, event_id) on delete cascade;
+
+-- Atomic deletion with a complete pre-delete snapshot. Called only by the
+-- authenticated server-side API using the service_role key.
+create or replace function public.delete_event_with_backup(
+  p_event_id uuid,
+  p_deleted_by text default 'admin'
+) returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_event public.events%rowtype;
+  v_backup_id uuid;
+  v_snapshot jsonb;
+begin
+  select * into v_event
+    from public.events
+    where id = p_event_id
+    for update;
+
+  if not found then
+    raise exception 'Event not found';
+  end if;
+
+  v_snapshot := jsonb_build_object(
+    'event_days', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.event_days x where x.event_id = p_event_id),
+    'participants', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.participants x where x.event_id = p_event_id),
+    'transport_assignments', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.transport_assignments x where x.event_id = p_event_id),
+    'lodging_assignments', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.lodging_assignments x where x.event_id = p_event_id),
+    'bath_schedules', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.bath_schedules x where x.event_id = p_event_id),
+    'help_schedules', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.help_schedules x where x.event_id = p_event_id),
+    'local_transport_schedules', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.local_transport_schedules x where x.event_id = p_event_id),
+    'event_responsibles', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.event_responsibles x where x.event_id = p_event_id),
+    'event_progress', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.event_progress x where x.event_id = p_event_id),
+    'schedule_notes', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.schedule_notes x where x.event_id = p_event_id),
+    'change_requests', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.change_requests x where x.event_id = p_event_id)
+  );
+
+  insert into public.event_delete_backups(event_id, legacy_event_id, event_name, snapshot, deleted_by)
+  values (v_event.id, v_event.legacy_event_id, v_event.name, v_snapshot, p_deleted_by)
+  returning id into v_backup_id;
+
+  delete from public.events where id = p_event_id;
+  return v_backup_id;
+end;
+$$;
+
+revoke all on function public.delete_event_with_backup(uuid, text) from public, anon, authenticated;
+grant execute on function public.delete_event_with_backup(uuid, text) to service_role;

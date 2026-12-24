@@ -37,7 +37,7 @@ Do not import or merge rows automatically yet. The spreadsheet has known anomali
 
 ## Event deletion
 
-The application API must implement deletion as one database transaction: capture all event-scoped rows into `event_delete_backups`, then delete the event and let foreign-key cascades remove its child rows. The shared option catalogs remain. The UI must require an explicit confirmation showing the event name and date range. This migration intentionally does not expose a direct delete endpoint.
+The migration provides the `delete_event_with_backup(event_id, deleted_by)` database function. It snapshots all event-scoped rows into `event_delete_backups` and deletes the event in one transaction; foreign-key cascades remove its child rows. The shared option catalogs remain. The server API must call this function only after checking the administrator session. The UI must require an explicit confirmation showing the event name and date range.
 
 ## Current status
 

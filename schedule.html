@@ -13,6 +13,36 @@
   td.date, td.time { white-space: nowrap; }
   .note { font-size: 13px; color: #666; }
   .err { background: #fbe3e3; padding: 12px; border-radius: 8px; }
+
+/* UI polish 2026-12: visual-only overrides; no content or behavior changes */
+body {
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+  background:#f3f6f3; color:#263229; line-height:1.65; -webkit-font-smoothing:antialiased;
+}
+.wrap { max-width:760px !important; padding:22px !important; }
+h1 {
+  margin:8px 0 18px; padding:18px 20px; border-radius:15px;
+  color:#fff; background:linear-gradient(125deg,#285536,#56865b);
+  box-shadow:0 7px 20px rgba(40,85,54,.15); font-size:22px;
+}
+.card {
+  border:1px solid #dfe7df; border-radius:14px !important;
+  padding:19px !important; box-shadow:0 5px 18px rgba(31,54,36,.06) !important;
+  overflow-x:auto;
+}
+table { min-width:100%; border-collapse:separate !important; border-spacing:0; }
+th { background:#edf3ed; color:#344d39; font-weight:700; }
+th,td { padding:11px 12px !important; border-bottom:1px solid #e6ece6 !important; }
+tr:last-child td { border-bottom:0 !important; }
+.note { color:#66736a !important; line-height:1.6; }
+.err { border:1px solid #efc6c2; color:#8a3029; }
+@media(max-width:600px) {
+  .wrap { padding:12px !important; }
+  h1 { margin:4px 0 14px; padding:16px; font-size:20px; }
+  .card { padding:13px !important; border-radius:12px !important; }
+  th,td { padding:9px 8px !important; font-size:13px; }
+}
+
 </style>
 </head>
 <body>

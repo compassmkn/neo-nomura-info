@@ -60,6 +60,133 @@
   .wrap { width: 100%; }
   .card { width: 100%; }
   [id^="table"] { max-width: 100%; overflow-x: auto; }
+
+/* UI polish 2026-12: visual-only overrides; no content or behavior changes */
+:root {
+  color-scheme: light;
+  --ui-green: #356b43;
+  --ui-green-dark: #285536;
+  --ui-green-soft: #edf4ed;
+  --ui-line: #dfe7df;
+  --ui-muted: #66736a;
+  --ui-shadow: 0 5px 18px rgba(31, 54, 36, .07);
+}
+html { scroll-behavior: smooth; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN",
+    "Yu Gothic", Meiryo, sans-serif;
+  background: #f3f6f3;
+  color: #263229;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1120px !important; padding: 24px !important; }
+#topTitle {
+  margin: 8px 0 22px !important;
+  padding: 18px 22px;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(125deg, #285536, #56865b);
+  box-shadow: 0 7px 20px rgba(40, 85, 54, .16);
+  font-size: clamp(21px, 3vw, 27px) !important;
+  line-height: 1.35;
+}
+h2 { color: #2d4935; font-size: 18px !important; line-height: 1.45; }
+h3, h4 { color: #354d3b; }
+.card {
+  border: 1px solid rgba(215, 226, 216, .9);
+  border-radius: 15px !important;
+  padding: 20px !important;
+  margin-bottom: 18px !important;
+  box-shadow: var(--ui-shadow) !important;
+  background: #fff;
+}
+#tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: rgba(255,255,255,.96);
+  box-shadow: 0 4px 14px rgba(31,54,36,.08);
+  backdrop-filter: blur(10px);
+}
+#tabs > div[style*="flex-basis"] {
+  color: var(--ui-green) !important;
+  font-size: 12px;
+  letter-spacing: .04em;
+  padding-top: 4px;
+}
+#tabs button {
+  min-height: 42px;
+  padding: 9px 15px !important;
+  border: 1px solid #d7e2d8;
+  border-radius: 10px;
+  background: #f7faf7;
+  color: #385340;
+  font-size: 14px !important;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+#tabs button:hover { background: #eaf2eb; border-color: #a9c2ad; }
+button, input, select, textarea { font: inherit; }
+button { touch-action: manipulation; }
+button.save, button#autoAssign, #tabs button[style*="background: rgb(76, 122, 69)"] {
+  background: var(--ui-green);
+}
+button.save:hover, button#autoAssign:hover { background: var(--ui-green-dark); }
+button.save, button:not(#tabs button) {
+  border-radius: 9px;
+}
+input[type="text"], input[type="email"], input[type="number"],
+input[type="date"], input[type="datetime-local"], select, textarea {
+  max-width: 100%;
+  min-height: 42px;
+  padding: 10px 12px !important;
+  border: 1px solid #cbd7cc !important;
+  border-radius: 9px !important;
+  background: #fff;
+  color: #263229;
+}
+input:focus, select:focus, textarea:focus, button:focus-visible {
+  outline: 3px solid rgba(76, 122, 69, .18);
+  outline-offset: 1px;
+  border-color: #6e9a74 !important;
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--ui-green); }
+.note { color: var(--ui-muted) !important; line-height: 1.6; }
+.msg { line-height: 1.55; }
+table:not(.cal) { border-collapse: separate; border-spacing: 0; }
+table:not(.cal) th {
+  background: #edf3ed;
+  color: #344d39;
+  font-weight: 700;
+}
+table:not(.cal) th, table:not(.cal) td {
+  border-bottom: 1px solid #e6ece6;
+  padding: 10px 11px;
+}
+table:not(.cal) tr:last-child td { border-bottom: 0; }
+[id^="table"] { border-radius: 10px; }
+hr { border-color: #e4ebe4 !important; }
+@media (max-width: 700px) {
+  .wrap { padding: 12px !important; }
+  #topTitle { margin: 4px 0 14px !important; padding: 16px; border-radius: 13px; }
+  .card { padding: 15px !important; margin-bottom: 13px !important; border-radius: 12px !important; }
+  #tabs { top: 0; gap: 6px !important; padding: 9px; margin-bottom: 13px !important; }
+  #tabs button { flex: 1 1 auto; min-width: 0; padding: 9px 10px !important; font-size: 13px !important; }
+  #tabs > div[style*="flex-basis"] { margin: 5px 0 0 !important; }
+  h2 { font-size: 16px !important; }
+  table:not(.cal) { font-size: 13px; }
+  table:not(.cal) th, table:not(.cal) td { padding: 8px 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; }
+}
+
 </style>
 </head>
 <body>

@@ -27,6 +27,57 @@
   .msg.ok { background: #e3f2e0; display: block; }
   .msg.err { background: #fbe3e3; display: block; }
   .note { font-size: 13px; color: #666; }
+
+/* UI polish 2026-12: visual-only overrides; no content or behavior changes */
+:root { --ui-green:#356b43; --ui-green-dark:#285536; --ui-line:#dfe7df; }
+html { scroll-behavior:smooth; }
+body {
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+  background:#f3f6f3; color:#263229; line-height:1.65; -webkit-font-smoothing:antialiased;
+}
+.wrap { max-width:680px !important; padding:22px !important; }
+h1 {
+  margin:8px 0 20px; padding:18px 20px; border-radius:15px;
+  color:#fff; background:linear-gradient(125deg,#285536,#56865b);
+  box-shadow:0 7px 20px rgba(40,85,54,.15); font-size:23px;
+}
+.card {
+  border:1px solid var(--ui-line); border-radius:14px !important;
+  padding:19px !important; margin-bottom:14px !important;
+  box-shadow:0 5px 18px rgba(31,54,36,.06) !important;
+}
+label.title { color:#304b37; font-size:15px; }
+input[type=text], input[type=email], input[type=datetime-local], select, textarea {
+  min-height:44px; border:1px solid #cbd7cc !important; border-radius:9px !important;
+  background:#fff; color:#263229; padding:11px 12px !important;
+}
+input:focus, select:focus, textarea:focus, button:focus-visible {
+  outline:3px solid rgba(76,122,69,.18); outline-offset:1px; border-color:#6e9a74 !important;
+}
+input[type=checkbox], input[type=radio] { accent-color:var(--ui-green); }
+.chips { gap:9px !important; }
+.chip {
+  border-color:#cbdacb !important; padding:9px 14px !important;
+  background:#f8faf8; color:#36513c; font-size:14px;
+  transition:background .15s ease,border-color .15s ease;
+}
+.chip:hover { background:#edf4ed; border-color:#8eaf93 !important; }
+.chip.on { background:var(--ui-green) !important; border-color:var(--ui-green) !important; color:#fff; }
+button.submit {
+  min-height:48px; background:var(--ui-green) !important; border-radius:10px !important;
+  box-shadow:0 4px 10px rgba(53,107,67,.15);
+}
+button.submit:hover { background:var(--ui-green-dark) !important; }
+.note { color:#66736a !important; line-height:1.6; }
+#noticeModal > div { box-shadow:0 18px 50px rgba(0,0,0,.22); }
+@media (max-width:600px) {
+  .wrap { padding:12px !important; }
+  h1 { margin:4px 0 14px; padding:16px; font-size:20px; }
+  .card { padding:15px !important; border-radius:12px !important; }
+  .chip { flex:0 0 auto; }
+}
+@media (prefers-reduced-motion:reduce) { html{scroll-behavior:auto;} *{transition-duration:.01ms !important;} }
+
 </style>
 </head>
 <body>

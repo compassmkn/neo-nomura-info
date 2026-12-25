@@ -7,7 +7,7 @@ GitHub hosts the static UI. Supabase provides the database and server-side API. 
 - Shared site, administrator, and 野村統括 passwords are stored only as Edge Function secrets.
 - The browser calls the Edge Function; the service-role key stays server-side.
 - All application tables have RLS enabled, and raw table access is revoked from `anon` and `authenticated`. The Edge Function uses its server-side service role after checking signed sessions and role permissions.
-- Public endpoints are limited to event list metadata, registration configuration/submission, public-facing participant list fields used by existing cancellation/change screens, and individual schedules by unguessable participant UUID. They do not return participant email addresses.
+- Public endpoints are limited to event list metadata, registration configuration/submission, public-facing participant list fields used by existing cancellation/change screens, and individual schedules by unguessable participant UUID. They do not return participant email addresses. Public cancellation requires the registration email to match.
 - Admin/toukatsu-only operations include event creation/deletion, date and progress updates, route/facility configuration, and responsibility changes.
 
 ## Data model

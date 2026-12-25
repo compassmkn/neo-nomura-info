@@ -112,7 +112,7 @@ Deno.serve(async (req: Request) => {
       }
       return json({ ok: true, result });
     }
-    if (!session) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
+    if (!session && !["getFormConfig", "getAdminConfig", "getRegistrations", "getLodgingFacilities", "submitRegistration"].includes(fn)) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
     if (fn === "getFormConfig" || fn === "getAdminConfig") {
       const eventId = await resolveEventId(args[0]);
       const days = await db("event_days?select=day,day_type&event_id=eq." + eventId + "&order=day.asc") as Array<{ day: string; day_type: string }>;
@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
       const name = String(data?.name || "").trim();
       const email = String(data?.email || "").trim();
       const activityDates = Array.isArray(data?.activityDates) ? data.activityDates.map(String) : [];
-      if (!name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !activityDates.length) return json({ ok: false, error: "入力内容を確認してください。" }, 400);
+      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !activityDates.length) return json({ ok: false, error: "入力内容を確認してください。" }, 400);
       const routes = data?.routes && typeof data.routes === "object" ? data.routes : {};
       const row = { event_id: eventId, name, email, gender: data.gender || null, university: data.university || null,
         university_other: data.otherUniversity || null, school_year: data.grade || null, activity_dates: activityDates,

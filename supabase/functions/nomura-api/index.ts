@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
     if (fn === "getSchedule") {
       const participantId = String(args[0] || "");
       if (!/^[0-9a-f-]{36}$/i.test(participantId)) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
-      const rows = await db("participants?select=id,name,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,schedule_additions,lodging_note&id=eq." + participantId + "&limit=1") as Array<Record<string, unknown>>;
+      const rows = await db("participants?select=id,event_id,name,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,schedule_additions,lodging_note&id=eq." + participantId + "&status=eq.active&limit=1") as Array<Record<string, unknown>>;
       if (!rows.length) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
       const person = rows[0];
       const activity = (person.activity_dates as string[]) || [];
@@ -208,6 +208,15 @@ Deno.serve(async (req: Request) => {
         const m = line.trim().match(/^(\d{1,2})\/(\d{1,2})\s+(?:(\d{1,2}:\d{2})(?:\s*[-〜~–]\s*(\d{1,2}:\d{2}))?\s+)?(.+)$/);
         if (m) add(year + "-" + m[1].padStart(2, "0") + "-" + m[2].padStart(2, "0"), m[3] || "", m[5] || m[4] || line.trim());
       }
+      const own = "event_id=eq." + person.event_id + "&participant_id=eq." + participantId;
+      const hm = (v: unknown) => String(v || "").slice(0, 5);
+      const span = (a: unknown, b: unknown) => hm(a) + (b ? "-" + hm(b) : "");
+      const helps = await db("help_schedules?select=day,starts_at,ends_at,task,belongings&" + own) as Array<Record<string, unknown>>;
+      for (const h of helps) add(String(h.day), span(h.starts_at, h.ends_at), "お手伝い： " + h.task + (h.belongings ? "（持ち物：" + h.belongings + "）" : ""));
+      const baths = await db("bath_schedules?select=day,starts_at,ends_at,location&" + own) as Array<Record<string, unknown>>;
+      for (const b of baths) add(String(b.day), span(b.starts_at, b.ends_at), "お風呂： " + (b.location || ""));
+      const locals = await db("local_transport_schedules?select=day,transport_mode,starts_at,ends_at,from_location,to_location&event_id=eq." + person.event_id) as Array<Record<string, unknown>>;
+      for (const t of locals) if (activity.includes(String(t.day))) add(String(t.day), span(t.starts_at, t.ends_at), "現地交通（" + (t.transport_mode || "") + "）： " + t.from_location + " → " + t.to_location);
       timeline.sort((x, y) => x.date.localeCompare(y.date) || x.time.localeCompare(y.time));
       return json({ ok: true, result: { name: person.name, university: person.university === "そのほか" ? person.university_other || "そのほか" : person.university, grade: person.school_year, timetable: timeline } });
     }
@@ -339,7 +348,7 @@ Deno.serve(async (req: Request) => {
       const day = String(item.day || ""), start = String(item.startsAt || ""), end = String(item.endsAt || "");
       const task = String(item.task || "").trim(), belongings = String(item.belongings || "").trim();
       const ids = Array.isArray(item.participantIds) ? [...new Set(item.participantIds.map(String))] : [];
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day) || !/^\\d{2}:\\d{2}$/.test(start) || !/^\\d{2}:\\d{2}$/.test(end) || end < start || !task || !ids.length) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || end < start || !task || !ids.length) {
         return json({ ok: false, error: "日付・時間・内容・参加者を確認してください。" }, 400);
       }
       const dayRows = await db("event_days?select=day&event_id=eq." + eventId + "&day=eq." + day + "&day_type=eq.activity&limit=1") as Array<{day:string}>;
@@ -355,7 +364,7 @@ Deno.serve(async (req: Request) => {
       const item = (args[2] && typeof args[2] === "object" ? args[2] : {}) as Record<string, unknown>;
       const day = String(item.day || ""), start = String(item.startsAt || ""), end = String(item.endsAt || "");
       const task = String(item.task || "").trim(), belongings = String(item.belongings || "").trim(), participantId = String(item.participantId || "");
-      if (!id || !/^\\d{4}-\\d{2}-\\d{2}$/.test(day) || !/^\\d{2}:\\d{2}$/.test(start) || !/^\\d{2}:\\d{2}$/.test(end) || end < start || !task || !participantId) return json({ ok: false, error: "入力内容を確認してください。" }, 400);
+      if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || end < start || !task || !participantId) return json({ ok: false, error: "入力内容を確認してください。" }, 400);
       const dayRows = await db("event_days?select=day&event_id=eq." + eventId + "&day=eq." + day + "&day_type=eq.activity&limit=1") as Array<{day:string}>;
       if (!dayRows.length) return json({ ok: false, error: "このイベントの活動日に設定されていません。" }, 400);
       const people = await db("participants?select=id,name&event_id=eq." + eventId + "&status=eq.active&id=eq." + encodeURIComponent(participantId) + "&limit=1") as Array<{id:string;name:string}>;
@@ -384,7 +393,7 @@ Deno.serve(async (req: Request) => {
       const day = String(item.day || ""), start = String(item.startsAt || ""), end = String(item.endsAt || "");
       const location = String(item.location || "").trim();
       const ids = Array.isArray(item.participantIds) ? [...new Set(item.participantIds.map(String))] : [];
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day) || !/^\\d{2}:\\d{2}$/.test(start) || !/^\\d{2}:\\d{2}$/.test(end) || end < start || !location || !ids.length) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || end < start || !location || !ids.length) {
         return json({ ok: false, error: "日付・開始／終了時間・内容・参加者を確認してください。" }, 400);
       }
       const dayRows = await db("event_days?select=day&event_id=eq." + eventId + "&day=eq." + day + "&day_type=eq.activity&limit=1") as Array<{day:string}>;
@@ -521,10 +530,15 @@ Deno.serve(async (req: Request) => {
       const name = String(data?.name || "").trim();
       const activityDates = Array.isArray(data?.activityDates) ? data.activityDates.map(String) : [];
       if (!name || !activityDates.length) return json({ ok: false, error: "名前と活動参加日を確認してください。" }, 400);
+      const lodgingDates = Array.isArray(data?.lodgingDates) ? data.lodgingDates.map(String) : [];
+      const eventDays = await db("event_days?select=day,day_type&event_id=eq." + eventId) as Array<{ day: string; day_type: string }>;
+      const allowed = (type: string) => new Set(eventDays.filter(x => x.day_type === type).map(x => x.day));
+      const activityAllowed = allowed("activity"), lodgingAllowed = allowed("lodging");
+      if (!activityDates.every(d => activityAllowed.has(d)) || !lodgingDates.every(d => lodgingAllowed.has(d))) return json({ ok: false, error: "選択した日付がこのイベントの候補にありません。画面を再読み込みしてください。" }, 400);
       const routes = data?.routes && typeof data.routes === "object" ? data.routes : {};
       const row = { event_id: eventId, name, email: null, gender: data.gender || null, university: data.university || null,
         university_other: data.otherUniversity || null, school_year: data.grade || null, activity_dates: activityDates,
-        lodging_dates: Array.isArray(data.lodgingDates) ? data.lodgingDates.map(String) : [], transport_note: JSON.stringify(routes),
+        lodging_dates: lodgingDates, transport_note: JSON.stringify(routes),
         free_route: data.freeRoute || null, wish_go_time: data.wishGoTime || null, wish_back_time: data.wishBackTime || null, status: "active" };
       const inserted = await db("participants?select=id", "POST", row, "return=representation") as Array<{ id: string }>;
       return json({ ok: true, result: { id: inserted[0]?.id || null } });

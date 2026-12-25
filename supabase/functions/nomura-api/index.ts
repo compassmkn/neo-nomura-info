@@ -300,13 +300,17 @@ Deno.serve(async (req: Request) => {
       const people = await db("participants?select=id,event_id,lodging_dates&id=eq." + participantId + "&limit=1") as Array<{ id: string; event_id: string; lodging_dates: string[] }>;
       if (!people.length) return json({ ok: false, error: "登録者が見つかりません。" }, 404);
       const person = people[0];
-      await db("lodging_assignments?participant_id=eq." + participantId + "&event_id=eq." + person.event_id, "DELETE");
+      let lodgingOptionId = "";
       if (facilityName) {
         const options = await db("lodging_options?select=id&name=eq." + encodeURIComponent(facilityName) + "&active=eq.true&limit=1") as Array<{ id: string }>;
         if (!options.length) return json({ ok: false, error: "宿泊先が見つかりません。" }, 404);
+        lodgingOptionId = options[0].id;
+      }
+      await db("lodging_assignments?participant_id=eq." + participantId + "&event_id=eq." + person.event_id, "DELETE");
+      if (lodgingOptionId) {
         const dates = person.lodging_dates || [];
         if (dates.length) await db("lodging_assignments", "POST", dates.map(stay_date => ({
-          event_id: person.event_id, participant_id: participantId, lodging_option_id: options[0].id, stay_date
+          event_id: person.event_id, participant_id: participantId, lodging_option_id: lodgingOptionId, stay_date
         })), "return=minimal");
       }
       return json({ ok: true, result: true });

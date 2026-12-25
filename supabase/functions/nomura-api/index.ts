@@ -345,6 +345,75 @@ Deno.serve(async (req: Request) => {
       }
       return json({ ok: true, result: { count, line: newLine } });
     }
+    if (fn === "autoAssignLodging") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const eventId = await resolveEventId(args[1] || args[0]);
+      const people = await db("participants?select=id,name,gender,lodging_dates&event_id=eq." + eventId + "&status=eq.active&order=created_at.asc") as Array<{ id: string; name: string; gender: string | null; lodging_dates: string[] | null }>;
+      const facilities = await db("lodging_options?select=id,name,capacity&active=eq.true&order=sort_order.asc,name.asc") as Array<{ id: string; name: string; capacity: number | null }>;
+      const progress = await db("event_progress?select=progress_key,value&event_id=eq." + eventId) as Array<{ progress_key: string; value: unknown }>;
+      const progressMap: Record<string, unknown> = {};
+      for (const row of progress) progressMap[row.progress_key] = row.value;
+      const activeOn = (f: { name: string }, day: string) => {
+        const v = progressMap["avail_" + f.name];
+        if (v === "使えない") return false;
+        if (typeof v === "string" && v.trim()) return v.split(",").map(x => x.trim()).includes(day);
+        return true;
+      };
+      const cap = (f: { capacity: number | null }) => f.capacity && f.capacity > 0 ? f.capacity : Number.MAX_SAFE_INTEGER;
+      const base = facilities.filter(f => f.name === "拠点");
+      const tokiwa = facilities.filter(f => f.name === "ときわ本宅" || f.name === "ときわ2階");
+      const extras = facilities.filter(f => !["拠点", "ときわ本宅", "ときわ2階"].includes(f.name));
+      const assignedRows: Array<{ event_id: string; participant_id: string; lodging_option_id: string; stay_date: string }> = [];
+      const assignedView: Array<{ facility: string; name: string; gender: string }> = [];
+      const unassigned = new Set<string>();
+      const dates = [...new Set(people.flatMap(p => p.lodging_dates || []))].sort();
+      for (const day of dates) {
+        const dayPeople = people.filter(p => (p.lodging_dates || []).includes(day));
+        const genders = [...new Set(dayPeople.map(p => p.gender || "未回答"))];
+        if (genders.length > 2) {
+          for (const p of dayPeople) unassigned.add(p.name);
+          continue;
+        }
+        const availableBase = [...base, ...extras].filter(f => activeOn(f, day));
+        const availableTokiwa = tokiwa.filter(f => activeOn(f, day));
+        const allocate = (members: typeof dayPeople, places: typeof facilities) => {
+          const result: Array<{ p: typeof dayPeople[number]; f: typeof facilities[number] }> = [];
+          let left = members.slice();
+          for (const f of places) {
+            const room = cap(f);
+            const take = left.splice(0, Math.min(left.length, room));
+            for (const p of take) result.push({ p, f });
+          }
+          return { result, left };
+        };
+        let best: { result: Array<{ p: typeof dayPeople[number]; f: typeof facilities[number] }>; left: typeof dayPeople } | null = null;
+        if (genders.length <= 1) {
+          const places = [...availableBase, ...availableTokiwa];
+          const a = allocate(dayPeople, places);
+          best = { result: a.result, left: a.left };
+        } else {
+          const groups = genders.map(g => dayPeople.filter(p => (p.gender || "未回答") === g));
+          const candidates = [
+            [allocate(groups[0], availableBase), allocate(groups[1], availableTokiwa)],
+            [allocate(groups[1], availableBase), allocate(groups[0], availableTokiwa)]
+          ];
+          candidates.sort((x, y) => (x[0].left.length + x[1].left.length) - (y[0].left.length + y[1].left.length));
+          const chosen = candidates[0];
+          best = { result: [...chosen[0].result, ...chosen[1].result], left: [...chosen[0].left, ...chosen[1].left] };
+        }
+        for (const item of best.result) {
+          assignedRows.push({ event_id: eventId, participant_id: item.p.id, lodging_option_id: item.f.id, stay_date: day });
+          assignedView.push({ facility: item.f.name, name: item.p.name, gender: item.p.gender || "未回答" });
+        }
+        for (const p of best.left) unassigned.add(p.name);
+      }
+      await db("lodging_assignments?event_id=eq." + eventId, "DELETE");
+      if (assignedRows.length) {
+        await db("lodging_assignments", "POST", assignedRows, "return=minimal");
+      }
+      const uniqueView = [...new Map(assignedView.map(x => [x.name + "|" + x.facility, x])).values()];
+      return json({ ok: true, result: { assigned: uniqueView, unassigned: [...unassigned] } });
+    }
     if (fn === "getManagers") {
       const eventId = await resolveEventId(args[0]);
       const rows = await db("event_responsibles?select=role_key,person_name&event_id=eq." + eventId) as Array<{ role_key: string; person_name: string | null }>;

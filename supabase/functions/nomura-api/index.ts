@@ -135,7 +135,7 @@ Deno.serve(async (req: Request) => {
       }
       return json({ ok: true, result });
     }
-    if (!session && !["getFormConfig", "getAdminConfig", "getRegistrations", "getLodgingFacilities", "submitRegistration", "getSchedule", "cancelRegistration", "submitChangeRequest"].includes(fn)) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
+    if (!session && !["getFormConfig", "getAdminConfig", "getLodgingFacilities", "submitRegistration", "getSchedule"].includes(fn)) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
     if (fn === "getFormConfig" || fn === "getAdminConfig") {
       const eventId = await resolveEventId(args[0]);
       const days = await db("event_days?select=day,day_type&event_id=eq." + eventId + "&order=day.asc") as Array<{ day: string; day_type: string }>;
@@ -212,12 +212,13 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, result: { name: person.name, university: person.university === "そのほか" ? person.university_other || "そのほか" : person.university, grade: person.school_year, timetable: timeline } });
     }
     if (fn === "cancelRegistration") {
+      if (!session || !["site", "admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "ログインしてください。" }, 403);
       const id = String(args[0] || "");
+      const eventId = await resolveEventId(args[1]);
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
-      const email = String(args[1] || "").trim().toLowerCase();
-      const people = await db("participants?select=id,email&id=eq." + id + "&status=eq.active&limit=1") as Array<{ id: string; email: string | null }>;
-      if (!people.length || !people[0].email || people[0].email.toLowerCase() !== email) return json({ ok: false, error: "登録時のメールアドレスが一致しません。" }, 403);
-      await db("participants?id=eq." + id + "&status=eq.active", "PATCH", { status: "cancelled" });
+      const people = await db("participants?select=id,event_id&id=eq." + id + "&event_id=eq." + eventId + "&status=eq.active&limit=1") as Array<{ id: string; event_id: string }>;
+      if (!people.length) return json({ ok: false, error: "このイベントの有効な参加登録が見つかりません。" }, 404);
+      await db("participants?id=eq." + id + "&event_id=eq." + eventId + "&status=eq.active", "PATCH", { status: "cancelled" });
       return json({ ok: true, result: true });
     }
     if (fn === "deleteRegistration") {
@@ -254,14 +255,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, result: true });
     }
     if (fn === "submitChangeRequest") {
-      const eventId = await resolveEventId(args[0]);
-      const participantId = String(args[1] || "");
-      const requesterEmail = String(args[2] || "").trim().toLowerCase();
-      const changes = args[3] && typeof args[3] === "object" ? args[3] : {};
-      const people = await db("participants?select=id,email,event_id&event_id=eq." + eventId + "&id=eq." + participantId + "&limit=1") as Array<{ id: string; email: string | null; event_id: string }>;
-      if (!people.length || !people[0].email || people[0].email.toLowerCase() !== requesterEmail) return json({ ok: false, error: "登録時のメールアドレスを確認できません。" }, 403);
-      await db("change_requests", "POST", { event_id: eventId, participant_id: participantId, requester_email: requesterEmail, requested_changes: changes, status: "pending" }, "return=minimal");
-      return json({ ok: true, result: true });
+      return json({ ok: false, error: "登録情報変更のセルフサービス申請は現在停止中です。管理担当者へ連絡してください。" }, 501);
     }
     if (fn === "getChangeRequests") {
       if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);

@@ -417,7 +417,6 @@ document.getElementById('submitBtn').onclick = function () {
     eventId: window.EVENT_ID || ''
   };
   if (!data.name.trim()) return showMsg('名前を入力してください', false);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) return showMsg('メールアドレスを入力してください', false);
   if (uni === 'そのほか' && !data.otherUniversity.trim()) return showMsg('大学名を入力してください', false);
   if (!data.activityDates.length) return showMsg('活動参加日を1日以上選択してください', false);
   if (uni !== 'そのほか') {

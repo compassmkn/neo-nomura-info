@@ -1404,11 +1404,12 @@ function renderTopEvents(events) {
       box.appendChild(topBtn(
         'キャンセル（' + (cancelEnded(e) ? 'キャンセル期間終了済み' : 'キャンセル受付中' + deadlineLabel) + '）',
         cancelEnded(e), function () {
-          CANCEL_MODE = true; EDIT_MODE = false;
+          CANCEL_MODE = true; EDIT_MODE = false; PENDING_EVENT = e;
           document.getElementById('modeSelect').style.display = 'none';
           var hh = document.querySelector('#cancelArea h2');
           if (hh) hh.textContent = e.name + 'のキャンセル';
-          selectEvent(e.id, e.name);
+          document.getElementById('passArea').style.display = '';
+          document.getElementById('passInput').focus();
         }));
       box.appendChild(topBtn(
         '情報変更（' + (cancelEnded(e) ? '変更期間終了済み' : '受付中' + deadlineLabel) + '）',
@@ -1690,8 +1691,6 @@ document.getElementById('passSubmit').onclick = function () {
     .verifyPasscode(pass);
 };
 document.getElementById('cancelSubmit').onclick = function () {
-  document.getElementById('msgCancel').textContent = 'メールによる本人確認を停止しているため、オンラインキャンセルは現在利用できません。管理担当者へ連絡してください。';
-  return;
   var sel = document.getElementById('cancelSelect');
   if (!sel.value) return;
   if (!confirm('本当にキャンセルしますか？')) return;
@@ -1703,7 +1702,7 @@ document.getElementById('cancelSubmit').onclick = function () {
     .withFailureHandler(function (e) {
       document.getElementById('msgCancel').textContent = 'エラー: ' + e.message;
     })
-    .cancelRegistration(sel.value, '');
+    .cancelRegistration(sel.value, EVENT_ID);
 };
 document.getElementById('createEvent').onclick = function () {
   var msg = document.getElementById('msgEvent');

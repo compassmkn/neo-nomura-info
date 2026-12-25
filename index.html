@@ -1427,7 +1427,8 @@ function renderTopEvents(events) {
     var role = sessionStorage.getItem('nomuraApiRole') || '';
     if (role === 'admin' || role === 'toukatsu') {
       var delBtn = topBtn('イベント削除', false, function () {
-        if (!confirm('「' + e.name + '」を削除しますか？\n関連データはバックアップに保存され、通常画面から非表示になります。')) return;
+        var dateRange = e.startsOn ? '（' + e.startsOn + '〜' + (e.endsOn || e.startsOn) + '）' : '';
+        if (!confirm('「' + e.name + '」' + dateRange + 'を削除しますか？\n関連データはバックアップに保存され、通常画面から非表示になります。')) return;
         delBtn.disabled = true;
         google.script.run.withSuccessHandler(function () {
           google.script.run.withSuccessHandler(function (fresh) {

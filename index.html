@@ -41,6 +41,10 @@
   #tableTransport td::before { content: attr(data-label) '：'; color: #888; font-size: 12px; font-weight: bold; }
   #tableTransport td:nth-child(2) { font-size: 17px; }
 }
+@media (min-width: 701px) {
+  #tableTransport table.cols { table-layout: fixed; width: 100%; min-width: 960px; font-size: 14px; }
+  #tableTransport table.cols th, #tableTransport table.cols td { white-space: normal !important; min-width: 0 !important; overflow-wrap: break-word; padding: 8px 4px !important; }
+}
 @page { size: landscape; margin: 10mm; }
 @media print {
   button, #tabs, #modeSelect, #eventSelect { display: none !important; }
@@ -1049,6 +1053,14 @@ function renderTables() {
   document.getElementById('tableTransport').innerHTML =
     '<p class="note">※敬称略</p><h3>行き</h3>' + tableHtml(tHeaders, transportRows('行き')) +
     '<h3>帰り</h3>' + tableHtml(tHeadersReturn, transportRows('帰り'));
+  // 行きと帰りで列の位置を揃える
+  var colWidths = [6, 16, 10, 18, 8, 11, 6, 10, 6, 4, 5];
+  document.querySelectorAll('#tableTransport table').forEach(function (t) {
+    t.classList.add('cols');
+    t.insertAdjacentHTML('afterbegin', '<colgroup>' + colWidths.map(function (w) {
+      return '<col style="width:' + w + '%">';
+    }).join('') + '</colgroup>');
+  });
 
   // 宿泊表（宿泊先ごと）
   var byFacility = {};
@@ -2490,6 +2502,15 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
     var clone = container.cloneNode(true);
     clone.removeAttribute('style');
     clone.querySelectorAll('button,select,input').forEach(function (el) { el.remove(); });
+    // 見出しと表が別のページに分かれないようにまとめる
+    clone.querySelectorAll('h3').forEach(function (h) {
+      var t = h.nextElementSibling;
+      if (!t || t.tagName !== 'TABLE') return;
+      var box = document.createElement('div');
+      box.setAttribute('style', 'break-inside:avoid');
+      h.parentNode.insertBefore(box, h);
+      box.appendChild(h); box.appendChild(t);
+    });
     // 日付や時刻などの短い欄は途中で折り返さない
     clone.querySelectorAll('td').forEach(function (td) { if (td.textContent.trim().length <= 8) td.classList.add('short'); });
     w.document.open();
@@ -2501,7 +2522,7 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
       'table{width:100%!important;min-width:0!important;table-layout:auto}' +
       'th,td{white-space:normal!important;min-width:0!important;overflow-wrap:break-word}' +
       'td.short{white-space:nowrap!important}' +
-      '@media print{body{margin:0}}h3{font-size:14px;margin:14px 0 6px;break-after:avoid}p{font-size:10px}' +
+      'table.cols{table-layout:fixed}@media print{body{margin:0}}h3{font-size:14px;margin:14px 0 6px;break-after:avoid}p{font-size:10px}' +
       '</style></head><body><h1>' + title.replace(/[<>&"]/g, '') + '</h1>' +
       clone.innerHTML + '<script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
     w.document.close();

@@ -1428,6 +1428,7 @@ function topBtn(label, ended, onclick) {
   var btn = document.createElement('button');
   btn.style.cssText = 'font-size:16px;padding:12px 20px;display:block;margin:6px 0;text-align:left;width:100%;box-sizing:border-box;';
   btn.textContent = label;
+  if (label === '管理' || label === 'イベント削除') btn.className = 'mgmt-only';
   if (ended) { btn.disabled = true; btn.style.opacity = '0.55'; }
   else btn.onclick = onclick;
   return btn;
@@ -2717,5 +2718,30 @@ body.view-only .vo-title { display: block; }
     else setTimeout(apply, 0);
   }, true);
   setInterval(apply, 300);
+})();
+</script>
+<style>
+/* 野村統括以外の人には管理の操作を出さない */
+body.general-user .mgmt-only,
+body.general-user #modeSelect h2[style*="16px 0 8px"],
+body.general-user #modeBasic,
+body.general-user #passArea,
+body.general-user #eventCreate { display: none !important; }
+</style>
+<script>/*generalUser20261226 どちらのボタンからログインしたかで管理の操作を出し分ける*/
+(function () {
+  function apply() {
+    var entry = sessionStorage.getItem('nomuraEntry');
+    var general = entry === 'other' || sessionStorage.getItem('nomuraApiRole') === 'site';
+    document.body.classList.toggle('general-user', general);
+  }
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('#loginToukatsu,#loginOther');
+    if (!button) return;
+    sessionStorage.setItem('nomuraEntry', button.id === 'loginOther' ? 'other' : 'toukatsu');
+    apply();
+  }, true);
+  apply();
+  setInterval(apply, 500);
 })();
 </script>

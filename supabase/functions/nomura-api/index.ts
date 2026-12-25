@@ -71,10 +71,10 @@ async function resolveEventId(value: unknown) {
 
 
 type TLeg={means:string;from:string;dep:string;to:string;arr:string;arrNext:boolean;cost?:string};
-const tn=(s:unknown)=>String(s??"").replace(/\\s+/g,"");
-const tm=(s:unknown):number|null=>{const m=String(s??"").match(/(\\d{1,2}):(\\d{2})/);return m?+m[1]*60+ +m[2]:null;};
+const tn=(s:unknown)=>String(s??"").replace(/\s+/g,"");
+const tm=(s:unknown):number|null=>{const m=String(s??"").match(/(\d{1,2}):(\d{2})/);return m?+m[1]*60+ +m[2]:null;};
 const ta=(s:unknown)=>{const p=tn(s);if(["松山市駅","松山市駅前","JR松山駅","愛大正門","松山空港"].includes(p))return"松山";if(p.includes("卯之町"))return"卯之町";if(p==="野村"||p==="桂川渓谷"||p.includes("桂川"))return"野村";if(p.includes("今治"))return"今治";return p.replace(/駅前$/,"").replace(/駅$/,"");};
-function tp(label:unknown):TLeg[]{const out:TLeg[]=[];for(const part of String(label??"").split("＋")){let cost="";const cm=part.match(/（[¥￥]([0-9,]+)）/);if(cm)cost=cm[1];const s=part.trim().replace(/（[^）]*）\\s*$/,"").trim();const m=s.match(/^(.+?)\\s+(\\S+?)\\s+(\\d{1,2}:\\d{2})発\\s*→\\s*(\\S+?)\\s+(翌)?(\\d{1,2}:\\d{2})着$/);if(m)out.push({means:m[1].trim(),from:m[2],dep:m[3],to:m[4],arrNext:!!m[5],arr:m[6],cost});}return out;}
+function tp(label:unknown):TLeg[]{const out:TLeg[]=[];for(const part of String(label??"").split("＋")){let cost="";const cm=part.match(/（[¥￥]([0-9,]+)）/);if(cm)cost=cm[1];const s=part.trim().replace(/（[^）]*）\s*$/,"").trim();const m=s.match(/^(.+?)\s+(\S+?)\s+(\d{1,2}:\d{2})発\s*→\s*(\S+?)\s+(翌)?(\d{1,2}:\d{2})着$/);if(m)out.push({means:m[1].trim(),from:m[2],dep:m[3],to:m[4],arrNext:!!m[5],arr:m[6],cost});}return out;}
 function te(value:unknown){let r:any=value;if(typeof r==="string"){try{r=JSON.parse(r||"{}");}catch{r={};}}const out:any[]=[];if(!r||typeof r!=="object")return out;for(const k of Object.keys(r)){const v=r[k];if(v&&typeof v==="object"){for(const [f,d] of [["go","go"],["back","back"],["行き","go"],["帰り","back"]] as any[])if(v[f])out.push({dir:d,key:k,label:String(v[f]),legs:tp(v[f])});}else if(typeof v==="string"&&v)out.push({dir:k.includes("back")||k.includes("帰り")?"back":"go",key:k,label:v,legs:tp(v)});}return out;}
 function tc(legs:TLeg[]){const rest=legs.slice(),out:TLeg[]=[];while(rest.length){let i=-1;if(!out.length){for(let j=0;j<rest.length;j++)if(!rest.some((x,k)=>k!==j&&ta(x.to)===ta(rest[j].from))){i=j;break;}if(i<0)i=0;}else{for(let j=0;j<rest.length;j++)if(ta(rest[j].from)===ta(out[out.length-1].to)){i=j;break;}if(i<0){rest.sort((a,b)=>(tm(a.dep)||0)-(tm(b.dep)||0));i=0;}}out.push(rest.splice(i,1)[0]);}return out;}
 function tdates(v:unknown):string[]{return Array.isArray(v)?v.map(String):String(v||"").split(",").map(x=>x.trim()).filter(Boolean);}

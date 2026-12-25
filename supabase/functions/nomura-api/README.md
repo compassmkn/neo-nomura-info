@@ -28,7 +28,7 @@ Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never copy the
 - `submitChangeRequest`, `getChangeRequests`, `decideChangeRequest`, `ackChangeRequest`
 - `createEvent`, `deleteEvent`
 
-Send the returned session token as `Authorization: Bearer <token>` for authenticated operations. Public reads are restricted to the fields needed by the existing public pages; write operations check the session role.
+Send the returned session token as `Authorization: Bearer <token>` for authenticated operations. Public reads are restricted to the fields needed by the existing public pages; cancellation additionally verifies the email address on the registration. Write operations check the session role.
 
 ## Frontend boundary
 

@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
       }
       return json({ ok: true, result });
     }
-    if (!session && !["getFormConfig", "getAdminConfig", "getRegistrations", "getLodgingFacilities", "submitRegistration", "getSchedule"].includes(fn)) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
+    if (!session && !["getFormConfig", "getAdminConfig", "getRegistrations", "getLodgingFacilities", "submitRegistration", "getSchedule", "cancelRegistration", "submitChangeRequest"].includes(fn)) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
     if (fn === "getFormConfig" || fn === "getAdminConfig") {
       const eventId = await resolveEventId(args[0]);
       const days = await db("event_days?select=day,day_type&event_id=eq." + eventId + "&order=day.asc") as Array<{ day: string; day_type: string }>;
@@ -195,6 +195,103 @@ Deno.serve(async (req: Request) => {
       }
       timeline.sort((x, y) => x.date.localeCompare(y.date) || x.time.localeCompare(y.time));
       return json({ ok: true, result: { name: person.name, university: person.university === "そのほか" ? person.university_other || "そのほか" : person.university, grade: person.school_year, timetable: timeline } });
+    }
+    if (fn === "cancelRegistration") {
+      const id = String(args[0] || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
+      await db("participants?id=eq." + id + "&status=eq.active", "PATCH", { status: "cancelled" });
+      return json({ ok: true, result: true });
+    }
+    if (fn === "deleteRegistration") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const id = String(args[0] || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ ok: false, error: "登録IDが不正です。" }, 400);
+      const rows = await db("participants?id=eq." + id + "&select=id,name", "DELETE", undefined, "return=representation") as Array<{ id: string; name: string }>;
+      return json({ ok: true, result: rows[0] || { id } });
+    }
+    if (fn === "updateRegistration") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const id = String(args[0] || "");
+      const data = (args[1] || {}) as Record<string, unknown>;
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ ok: false, error: "登録IDが不正です。" }, 400);
+      const patch: Record<string, unknown> = {};
+      for (const [key, column] of [["name", "name"], ["email", "email"], ["gender", "gender"], ["grade", "school_year"], ["wishGoTime", "wish_go_time"], ["wishBackTime", "wish_back_time"], ["freeRoute", "free_route"]] as Array<[string, string]>) {
+        if (data[key] !== undefined) patch[column] = data[key];
+      }
+      if (data.university !== undefined) {
+        patch.university = data.university;
+        patch.university_other = data.university === "そのほか" ? data.universityOther || null : null;
+      }
+      if (Array.isArray(data.activityDates)) patch.activity_dates = data.activityDates;
+      if (Array.isArray(data.lodgingDates)) patch.lodging_dates = data.lodgingDates;
+      if (data.routes !== undefined) patch.transport_note = JSON.stringify(data.routes || {});
+      await db("participants?id=eq." + id, "PATCH", patch);
+      return json({ ok: true, result: true });
+    }
+    if (fn === "saveScheduleAdditions") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const id = String(args[0] || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ ok: false, error: "登録IDが不正です。" }, 400);
+      await db("participants?id=eq." + id, "PATCH", { schedule_additions: String(args[1] || "") });
+      return json({ ok: true, result: true });
+    }
+    if (fn === "submitChangeRequest") {
+      const eventId = await resolveEventId(args[0]);
+      const participantId = String(args[1] || "");
+      const requesterEmail = String(args[2] || "").trim().toLowerCase();
+      const changes = args[3] && typeof args[3] === "object" ? args[3] : {};
+      const people = await db("participants?select=id,email,event_id&event_id=eq." + eventId + "&id=eq." + participantId + "&limit=1") as Array<{ id: string; email: string | null; event_id: string }>;
+      if (!people.length || !people[0].email || people[0].email.toLowerCase() !== requesterEmail) return json({ ok: false, error: "登録時のメールアドレスを確認できません。" }, 403);
+      await db("change_requests", "POST", { event_id: eventId, participant_id: participantId, requester_email: requesterEmail, requested_changes: changes, status: "pending" }, "return=minimal");
+      return json({ ok: true, result: true });
+    }
+    if (fn === "getChangeRequests") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const eventId = await resolveEventId(args[0]);
+      const requests = await db("change_requests?select=id,participant_id,requester_email,requested_changes,status,created_at,reviewed_at,reviewer_note,acknowledgements&event_id=eq." + eventId + "&order=created_at.desc") as Array<Record<string, unknown>>;
+      const people = await db("participants?select=id,name&event_id=eq." + eventId) as Array<{ id: string; name: string }>;
+      const names = new Map(people.map(x => [x.id, x.name]));
+      return json({ ok: true, result: requests.map(x => ({
+        id: x.id, regId: x.participant_id, name: names.get(String(x.participant_id)) || "（登録者不明）",
+        status: x.status === "pending" ? "申請中" : x.status === "approved" ? "承認" : "不承認",
+        createdAt: x.created_at, changes: x.requested_changes || {}, ack: x.acknowledgements || {}
+      })) });
+    }
+    if (fn === "decideChangeRequest") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const requestId = String(args[0] || "");
+      const approved = args[1] === true;
+      const requests = await db("change_requests?select=id,event_id,participant_id,requested_changes,status&id=eq." + requestId + "&limit=1") as Array<Record<string, unknown>>;
+      if (!requests.length || requests[0].status !== "pending") return json({ ok: false, error: "申請が見つからないか、すでに処理済みです。" }, 404);
+      if (approved) {
+        const c = (requests[0].requested_changes || {}) as Record<string, unknown>;
+        const patch: Record<string, unknown> = {};
+        if (c.email !== undefined) patch.email = c.email;
+        if (c.gender !== undefined) patch.gender = c.gender;
+        if (c.grade !== undefined) patch.school_year = c.grade;
+        if (c.university !== undefined) {
+          patch.university = c.university;
+          patch.university_other = c.university === "そのほか" ? c.universityOther || null : null;
+        }
+        if (Array.isArray(c.activityDates)) patch.activity_dates = c.activityDates;
+        if (Array.isArray(c.lodgingDates)) patch.lodging_dates = c.lodgingDates;
+        if (c.freeRoute !== undefined) patch.free_route = c.freeRoute;
+        if (c.note !== undefined) patch.other_note = c.note;
+        await db("participants?id=eq." + requests[0].participant_id + "&event_id=eq." + requests[0].event_id, "PATCH", patch);
+      }
+      await db("change_requests?id=eq." + requestId, "PATCH", { status: approved ? "approved" : "rejected", reviewed_at: new Date().toISOString() });
+      return json({ ok: true, result: true });
+    }
+    if (fn === "ackChangeRequest") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const requestId = String(args[0] || "");
+      const bureau = String(args[1] || "");
+      if (!["participants", "lodging", "transport", "bath", "help", "localTransport"].includes(bureau)) return json({ ok: false, error: "担当区分が不正です。" }, 400);
+      const rows = await db("change_requests?select=id,acknowledgements&id=eq." + requestId + "&limit=1") as Array<{ id: string; acknowledgements: Record<string, boolean> | null }>;
+      if (!rows.length) return json({ ok: false, error: "申請が見つかりません。" }, 404);
+      const ack = { ...(rows[0].acknowledgements || {}), [bureau]: true };
+      await db("change_requests?id=eq." + requestId, "PATCH", { acknowledgements: ack });
+      return json({ ok: true, result: true });
     }
     if (fn === "getManagers") {
       const eventId = await resolveEventId(args[0]);

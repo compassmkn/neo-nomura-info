@@ -2269,78 +2269,7 @@ google.script.run.withSuccessHandler(function (config) {
 }
 </script>
 <script>/*card5EnsureV1620*/(function(){function q(s){return document.querySelector(s)}function qa(s){return Array.prototype.slice.call(document.querySelectorAll(s))}function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}function places(){return qa('#moraiyuListRows .moraiyu-row').map(function(r){return{place:(r.querySelector('.moraiyu-place')||{}).value||'',cap:parseInt((r.querySelector('.moraiyu-capacity')||{}).value,10)||0,start:(r.querySelector('.moraiyu-start')||{}).value||'',end:(r.querySelector('.moraiyu-end')||{}).value||''}}).filter(function(p){return p.place})}function people(){var regs=[];try{regs=(typeof REGISTRATIONS!=='undefined'&&REGISTRATIONS)||[]}catch(e){}return regs.map(function(r){return r.name})}function setAssign(groups,rest){var ta=q('#moraiyuAssign');if(!ta)return;var lines=groups.map(function(g){return g.p.place+(g.p.start||g.p.end?' '+(g.p.start||'')+'-'+(g.p.end||''):'')+': '+g.names.join('、')});if(rest&&rest.length)lines.push('未割り振り: '+rest.join('、'));ta.value=lines.join(String.fromCharCode(10))}function renderManual(map){var box=q('#moraiManualList');if(!box)return;var ps=places();box.innerHTML=people().map(function(name){return '<div style="margin-bottom:8px;"><label>'+esc(name)+' <select data-morai-manual="'+esc(name)+'"><option value="">未定</option>'+ps.map(function(p,i){return '<option value="'+i+'"'+(map&&map[name]===i?' selected':'')+'>'+esc(p.place)+(p.cap?'（定員'+p.cap+'人）':'')+'</option>'}).join('')+'</select></label></div>'}).join('')||'<p class="note">参加者が読み込まれていません</p>';qa('#moraiManualList select').forEach(function(sel){sel.onchange=function(){var ps2=places();var groups=ps2.map(function(p){return{p:p,names:[]}});var rest=[];qa('#moraiManualList select').forEach(function(s2){var n=s2.getAttribute('data-morai-manual');if(s2.value==='')rest.push(n);else groups[parseInt(s2.value,10)].names.push(n)});setAssign(groups.filter(function(g){return g.names.length}),rest)}})}function auto(){var ps=places();if(!ps.length){alert('もらい湯先を入力してください');return}var names=people();if(!names.length){alert('参加者が読み込まれていません');return}var groups=ps.map(function(p){return{p:p,names:[]}});var rest=[];var map={};names.forEach(function(name){var done=false;for(var i=0;i<groups.length;i++){if(!groups[i].p.cap||groups[i].names.length<groups[i].p.cap){groups[i].names.push(name);map[name]=i;done=true;break}}if(!done)rest.push(name)});setAssign(groups,rest);renderManual(map)}function build(){var h=q('h1');if(h&&!q('#appVersionBadge')){var v=document.createElement('div');v.id='appVersionBadge';v.className='note';v.textContent='更新版 2026-12-23 16:20（カード5 自動/手動）';h.parentNode.insertBefore(v,h.nextSibling)}var c5=q('#bathCard5');if(c5&&!q('#moraiyuListRows')){c5.insertAdjacentHTML('beforeend','<h3>① もらい湯先</h3><div id="moraiyuListRows"></div><button type="button" id="moraiyuAdd">もらい湯先を追加</button>')}var rows=q('#moraiyuListRows');if(rows&&!rows.querySelector('.moraiyu-row')){rows.innerHTML='<div class="moraiyu-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><input class="moraiyu-place" placeholder="場所（もらい湯先名）"><input class="moraiyu-capacity" type="number" placeholder="人数（定員）"><input class="moraiyu-start" type="time"><span>-</span><input class="moraiyu-end" type="time"></div>'}var consult=q('#moraiyuConsult');if(consult&&!q('#moraiyuAdd2')){var b=document.createElement('button');b.id='moraiyuAdd2';b.type='button';b.textContent='＋ もらい湯先を追加';b.onclick=function(ev){ev.preventDefault();var add=q('#moraiyuAdd');if(add)add.click()};consult.parentNode.insertBefore(b,consult.nextSibling)}var ta=q('#moraiyuAssign');if(c5&&!ta){c5.insertAdjacentHTML('beforeend','<h3>⑤ 割り振り</h3><textarea id="moraiyuAssign" rows="4"></textarea>');ta=q('#moraiyuAssign')}if(ta&&!q('#moraiAssignUI')){var ui=document.createElement('div');ui.id='moraiAssignUI';ui.innerHTML='<p><label><input type="radio" name="moraiAssignMode" value="auto" checked> 自動（定員内で振り分け）</label> <label><input type="radio" name="moraiAssignMode" value="manual"> 手動（参加者ごとに行き先を選ぶ）</label></p><div id="moraiAutoArea"><button type="button" id="moraiAutoAssign">自動で割り振る</button></div><div id="moraiManualArea" style="display:none;"><div id="moraiManualList"></div></div><p class="note">割り振り結果は上の欄に入ります。「もらい湯の計画を保存」で保存してください。</p>';ta.parentNode.insertBefore(ui,ta.nextSibling);q('#moraiAutoAssign').onclick=function(ev){ev.preventDefault();auto()};qa('input[name="moraiAssignMode"]').forEach(function(r){r.onchange=function(){var manual=q('input[name="moraiAssignMode"]:checked').value==='manual';q('#moraiAutoArea').style.display=manual?'none':'block';q('#moraiManualArea').style.display=manual?'block':'none';if(manual)renderManual(null)}})}}build();setInterval(function(){try{build()}catch(e){}},800)})();</script>
-<script>
-/* GitHub/Supabase migration: client-side exports and print-to-PDF */
-(function () {
-  function safeName(value) {
-    return String(value || 'event').replace(/[\\\\/:*?"<>|\\s]+/g, '_').slice(0, 80) || 'event';
-  }
-  function eventLabel() {
-    var el = document.getElementById('eventNameHeader');
-    return safeName(el ? el.textContent.trim() : 'event');
-  }
-  function tableFromCard(card) {
-    return card ? card.querySelector('table') : null;
-  }
-  function downloadCsv(table, filename) {
-    if (!table || !table.rows || !table.rows.length) throw new Error('出力できる表がありません。');
-    var lines = Array.from(table.rows).map(function (row) {
-      return Array.from(row.cells).map(function (cell) {
-        var value = cell.innerText.replace(/\\r?\\n/g, ' ').trim();
-        return '"' + value.replace(/"/g, '""') + '"';
-      }).join(',');
-    });
-    var blob = new Blob(['\\uFEFF' + lines.join('\\r\\n')], { type: 'text/csv;charset=utf-8' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-  }
-  function printTable(containerId, title, filename) {
-    var container = document.getElementById(containerId);
-    var table = container && container.querySelector('table');
-    if (!table || !table.rows.length) throw new Error('印刷できる表がありません。');
-    var w = window.open('', '_blank');
-    if (!w) throw new Error('ポップアップがブロックされました。許可してから再実行してください。');
-    var clone = table.cloneNode(true);
-    w.document.open();
-    w.document.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>' +
-      title.replace(/[<>&"]/g, '') + '</title><style>' +
-      '@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#111}h1{font-size:18px;margin:0 0 12px}' +
-      'table{border-collapse:collapse;width:100%;font-size:9pt}th,td{border:1px solid #777;padding:4px 6px;vertical-align:top}' +
-      'th{background:#eee}tr{break-inside:avoid}button{display:none}' +
-      '</style></head><body><h1>' + title.replace(/[<>&"]/g, '') + '</h1>' +
-      clone.outerHTML + '<script>window.onload=function(){window.focus();window.print();};<\\/script></body></html>');
-    w.document.close();
-  }
-  document.querySelectorAll('.exportBtn').forEach(function (btn) {
-    btn.onclick = function () {
-      var msg = btn.parentElement.querySelector('.exportMsg');
-      try {
-        var table = tableFromCard(btn.closest('.card'));
-        downloadCsv(table, eventLabel() + '_表データ.csv');
-        if (msg) msg.textContent = 'CSVをダウンロードしました。ExcelやGoogleスプレッドシートで開けます。';
-      } catch (e) { if (msg) msg.textContent = '出力に失敗しました: ' + e.message; }
-    };
-  });
-  var participantsBtn = document.getElementById('participantsPdfBtn');
-  if (participantsBtn) participantsBtn.onclick = function () {
-    var msg = document.getElementById('msgParticipantsPdf');
-    try { printTable('tableParticipants', eventLabel() + ' 参加者表', eventLabel() + '_参加者表.pdf'); if (msg) msg.textContent = '印刷画面から「PDFとして保存」を選択してください。'; }
-    catch (e) { if (msg) msg.textContent = 'PDF作成に失敗しました: ' + e.message; }
-  };
-  var transportBtn = document.getElementById('transportPdfBtn');
-  if (transportBtn) transportBtn.onclick = function () {
-    try { printTable('tableTransport', eventLabel() + ' 交通表', eventLabel() + '_交通表.pdf'); }
-    catch (e) { alert('PDF作成に失敗しました: ' + e.message); }
-  };
-  var changePassBtn = document.getElementById('changePass');
-  if (changePassBtn) changePassBtn.onclick = function () {
-    var msg = document.getElementById('msgChangePass');
-    if (msg) msg.textContent = 'パスワード変更はまだ移行中です。Supabase Dashboard の Edge Functions → Secrets で SITE_PASSWORD を更新してください。ADMIN_PASSWORD と TOUKATSU_PASSWORD は別の権限用パスワードです。';
-  };
-})();
-</script>
+
 </body>
 </html>
 
@@ -2438,3 +2367,76 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
 <script>/*eventIsolation20261224 桂川イベントの参加者・責任者・進捗・変更リクエスト等を他イベントに表示しない*/(function(){var origFetch=window.fetch.bind(window);var baseId='';try{var ev=JSON.parse(localStorage.getItem('neoEvents')||'[]');if(ev&&ev[0])baseId=ev[0].id}catch(e){}function call(fn,args){return origFetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn:fn,args:args})}).then(function(r){return r.json()}).then(function(d){return d&&d.ok?d.result:null}).catch(function(){return null})}var cache={};function base(fn){if(!baseId)return Promise.resolve(null);if(!cache[fn])cache[fn]=call(fn,[baseId]);return cache[fn]}function sameIds(a,b){if(!Array.isArray(a)||!Array.isArray(b)||!a.length||a.length!==b.length)return false;var s={};b.forEach(function(x){s[x&&x.id]=1});return a.every(function(x){return s[x&&x.id]})}window.fetch=function(url,opt){var req=null;try{if(opt&&opt.body)req=JSON.parse(opt.body)}catch(e){}if(!req||String(url).indexOf('script.google.com')<0)return origFetch(url,opt);return origFetch(url,opt).then(function(res){return res.clone().json().then(function(data){if(!data||!data.ok)return res;var fn=req.fn,args=req.args||[],id=args[0];var finish=function(result){data.result=result;return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}})};if(fn==='getEvents'&&Array.isArray(data.result)&&data.result[0]){baseId=data.result[0].id;var first=data.result[0];data.result.forEach(function(e,i){if(i>0&&e.recruitDeadline&&first.recruitDeadline&&e.recruitDeadline===first.recruitDeadline)e.recruitDeadline=''});return finish(data.result)}if(!id||!baseId||id===baseId)return res;if(fn==='getRegistrations'||fn==='getChangeRequests'){return base(fn).then(function(b){return finish(sameIds(data.result,b)?[]:data.result)})}if(fn==='getProgress'){return base(fn).then(function(b){if(!b||!data.result)return res;var out={};Object.keys(data.result).forEach(function(k){if(/SavedV1$|StateV1$/.test(k)||JSON.stringify(data.result[k])!==JSON.stringify(b[k]))out[k]=data.result[k]});return finish(out)})}if(fn==='getManagers'){return base(fn).then(function(b){if(!b||!data.result)return res;var out={};Object.keys(data.result).forEach(function(k){out[k]=data.result[k]===b[k]?'':data.result[k]});return finish(out)})}return res}).catch(function(){return res})})}})();</script>
 
 <script>/*recruitAndLodgingV6 募集期限をイベントごとに保持しトップ/管理に再表示、宿泊日も引き継がない*/(function(){function fmt(s){var m=String(s||'').match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);return m?Number(m[2])+'/'+Number(m[3])+(m[4]?' '+('0'+m[4]).slice(-2)+':'+m[5]:''):''}var origSaveRecruit=window.saveRecruitDeadline;window.saveRecruitDeadline=function(){var el=document.getElementById('recruitDeadline');var v=el?el.value:'';var id=typeof EVENT_ID!=='undefined'?EVENT_ID:'';try{var c=JSON.parse(localStorage.getItem('recruitDeadlineV1Cache')||'{}');c[id]=v;localStorage.setItem('recruitDeadlineV1Cache',JSON.stringify(c))}catch(e){}if(id)google.script.run.withFailureHandler(function(){}).saveProgressValue(id,'recruitDeadlineV1',v,PASSCODE);if(origSaveRecruit)origSaveRecruit()};setInterval(function(){var id=typeof EVENT_ID!=='undefined'?EVENT_ID:'';if(id&&window.PROGRESS){var v=window.PROGRESS.recruitDeadlineV1||window.PROGRESS.recruitDeadline;var rd=document.getElementById('recruitDeadline');if(v&&rd&&!rd.value){rd.value=String(v).replace(' ','T').slice(0,16);if(typeof renderRecruitDeadline==='function')renderRecruitDeadline(v)}if(window.PROGRESS.activityDatesSavedV1&&!window.PROGRESS.lodgingDatesSavedV1&&typeof CONFIG!=='undefined'&&CONFIG&&CONFIG.lodgingDates&&CONFIG.lodgingDates.length&&Object.keys(state['宿泊'].selected).length>2){CONFIG.lodgingDates=[];state['宿泊'].selected={};renderCal('宿泊')}}if(!id){var box=document.getElementById('topEventList');if(box&&!box.dataset.recruitPatch){box.dataset.recruitPatch='1';google.script.run.withSuccessHandler(function(events){(events||[]).forEach(function(e){google.script.run.withSuccessHandler(function(p){var d=p&&(p.recruitDeadlineV1||p.recruitDeadline);var label=fmt(d);if(!label)return;document.querySelectorAll('#topEventList h2,#topEventList h3').forEach(function(h){if(h.textContent.trim()!==e.name)return;var el=h.nextElementSibling;while(el&&el.tagName!=='H2'&&el.tagName!=='H3'){var btns=el.tagName==='BUTTON'?[el]:Array.prototype.slice.call(el.querySelectorAll?el.querySelectorAll('button'):[]);btns.forEach(function(b){if(b.textContent.indexOf('参加登録')>=0&&b.textContent.indexOf('期限')<0)b.textContent=b.textContent.replace(/（([^）]*)）/,'（$1・期限：'+label+'）')});el=el.nextElementSibling}})})}).withFailureHandler(function(){}).getProgress(e.id)})}).withFailureHandler(function(){}).getEvents()}}},900)})();</script>
+
+<script>
+/* GitHub/Supabase migration: client-side exports and print-to-PDF */
+(function () {
+  function safeName(value) {
+    return String(value || 'event').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 80) || 'event';
+  }
+  function eventLabel() {
+    var el = document.getElementById('eventNameHeader');
+    return safeName(el ? el.textContent.trim() : 'event');
+  }
+  function downloadCsv(table, filename) {
+    if (!table || !table.rows || !table.rows.length) throw new Error('出力できる表がありません。');
+    var lines = Array.from(table.rows).map(function (row) {
+      return Array.from(row.cells).map(function (cell) {
+        var value = cell.innerText.replace(/\r?\n/g, ' ').trim();
+        return '"' + value.replace(/"/g, '""') + '"';
+      }).join(',');
+    });
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+  function printTable(containerId, title) {
+    var container = document.getElementById(containerId);
+    var table = container && container.querySelector('table');
+    if (!table || !table.rows.length) throw new Error('印刷できる表がありません。');
+    var w = window.open('', '_blank');
+    if (!w) throw new Error('ポップアップがブロックされました。許可してから再実行してください。');
+    var clone = table.cloneNode(true);
+    w.document.open();
+    w.document.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>' +
+      title.replace(/[<>&"]/g, '') + '</title><style>' +
+      '@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#111}h1{font-size:18px;margin:0 0 12px}' +
+      'table{border-collapse:collapse;width:100%;font-size:9pt}th,td{border:1px solid #777;padding:4px 6px;vertical-align:top}' +
+      'th{background:#eee}tr{break-inside:avoid}button{display:none}' +
+      '</style></head><body><h1>' + title.replace(/[<>&"]/g, '') + '</h1>' +
+      clone.outerHTML + '<script>window.onload=function(){window.focus();window.print();};<\\/script></body></html>');
+    w.document.close();
+  }
+  document.querySelectorAll('.exportBtn').forEach(function (btn) {
+    btn.onclick = function () {
+      var msg = btn.parentElement.querySelector('.exportMsg');
+      try {
+        var card = btn.closest('.card');
+        var table = card && card.querySelector('table');
+        downloadCsv(table, eventLabel() + '_' + safeName(card && card.querySelector('h2') ? card.querySelector('h2').textContent : '表') + '.csv');
+        if (msg) msg.textContent = 'CSVをダウンロードしました。ExcelやGoogleスプレッドシートで開けます。';
+      } catch (e) { if (msg) msg.textContent = '出力に失敗しました: ' + e.message; }
+    };
+  });
+  var participantsBtn = document.getElementById('participantsPdfBtn');
+  if (participantsBtn) participantsBtn.onclick = function () {
+    var msg = document.getElementById('msgParticipantsPdf');
+    try { printTable('tableParticipants', eventLabel() + ' 参加者表'); if (msg) msg.textContent = '印刷画面から「PDFとして保存」を選択してください。'; }
+    catch (e) { if (msg) msg.textContent = 'PDF作成に失敗しました: ' + e.message; }
+  };
+  document.addEventListener('click', function (event) {
+    var transportBtn = event.target.closest && event.target.closest('#transportPdfBtn');
+    if (!transportBtn) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    try { printTable('tableTransport', eventLabel() + ' 交通表'); }
+    catch (e) { alert('PDF作成に失敗しました: ' + e.message); }
+  }, true);
+  var changePassBtn = document.getElementById('changePass');
+  if (changePassBtn) changePassBtn.onclick = function () {
+    var msg = document.getElementById('msgChangePass');
+    if (msg) msg.textContent = 'パスワード変更はまだ移行中です。Supabase Dashboard の Edge Functions → Secrets で SITE_PASSWORD を更新してください。ADMIN_PASSWORD と TOUKATSU_PASSWORD は別の権限用パスワードです。';
+  };
+})();
+</script>

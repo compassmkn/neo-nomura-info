@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
       }
       return json({ ok: true, result });
     }
-    if (!session && !["getFormConfig", "getAdminConfig", "getRegistrations", "getLodgingFacilities", "submitRegistration"].includes(fn)) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
+    if (!session && !["getFormConfig", "getAdminConfig", "getRegistrations", "getLodgingFacilities", "submitRegistration", "getSchedule"].includes(fn)) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
     if (fn === "getFormConfig" || fn === "getAdminConfig") {
       const eventId = await resolveEventId(args[0]);
       const days = await db("event_days?select=day,day_type&event_id=eq." + eventId + "&order=day.asc") as Array<{ day: string; day_type: string }>;
@@ -160,6 +160,41 @@ Deno.serve(async (req: Request) => {
           additions: row.schedule_additions || "", lodging: assigned.length ? assigned.map(x => x.lodging_options?.name || "").filter(Boolean).join("、") : row.lodging_note || "",
           timetable: [], cancelled: row.status === "cancelled" };
       }) });
+    }
+    if (fn === "getSchedule") {
+      const participantId = String(args[0] || "");
+      if (!/^[0-9a-f-]{36}$/i.test(participantId)) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
+      const rows = await db("participants?select=id,name,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,schedule_additions,lodging_note& id=eq.".replace("& ", "&") + participantId + "&limit=1") as Array<Record<string, unknown>>;
+      if (!rows.length) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
+      const person = rows[0];
+      const activity = (person.activity_dates as string[]) || [];
+      const lodging = (person.lodging_dates as string[]) || [];
+      const timeline: Array<{ date: string; time: string; content: string }> = [];
+      const add = (date: string, time: string, content: string) => { if (date) timeline.push({ date, time, content }); };
+      const shift = (date: string, days: number) => { const d = new Date(date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+      let routes: Record<string, Record<string, string>> = {};
+      try { routes = typeof person.transport_note === "string" ? JSON.parse(person.transport_note) : (person.transport_note as Record<string, Record<string, string>>) || {}; } catch { routes = {}; }
+      const order = ["大阪ー松山", "福山ー松山", "松山ー卯之町", "卯之町ー野村"];
+      for (const direction of ["行き", "帰り"]) {
+        const base = direction === "行き" ? activity[0] : activity[activity.length - 1];
+        const segments = direction === "行き" ? order : order.slice().reverse();
+        for (const segment of segments) {
+          const label = routes[segment]?.[direction];
+          if (!label || label === "利用しない") continue;
+          const match = label.match(/(\\d{1,2}:\\d{2})発/);
+          let date = base || "";
+          if (direction === "行き" && /翌\\d{1,2}:\\d{2}着/.test(label) && match && Number(match[1].slice(0, 2)) >= 20) date = shift(date, -1);
+          add(date, match ? match[1] : "", direction + "（" + segment + "）： " + label);
+        }
+      }
+      for (const date of lodging) add(date, "夜", "宿泊" + (person.lodging_note ? "（" + person.lodging_note + "）" : ""));
+      const year = activity[0] ? activity[0].slice(0, 4) : String(new Date().getFullYear());
+      for (const line of String(person.schedule_additions || "").split("\\n")) {
+        const m = line.trim().match(/^(\\d{1,2})\\/(\\d{1,2})\\s+(?:(\\d{1,2}:\\d{2})(?:\\s*[-〜~–]\\s*(\\d{1,2}:\\d{2}))?\\s+)?(.+)$/);
+        if (m) add(year + "-" + m[1].padStart(2, "0") + "-" + m[2].padStart(2, "0"), m[3] || "", m[5] || m[4] || line.trim());
+      }
+      timeline.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+      return json({ ok: true, result: { name: person.name, university: person.university === "そのほか" ? person.university_other || "そのほか" : person.university, grade: person.school_year, timetable: timeline } });
     }
     if (fn === "getManagers") {
       const eventId = await resolveEventId(args[0]);

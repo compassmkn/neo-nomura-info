@@ -89,14 +89,6 @@ button.submit:hover { background:var(--ui-green-dark) !important; }
     <input type="text" id="name" placeholder="例：山田 太郎">
   </div>
 
-  <div class="card">
-    <label class="title" for="email">メールアドレス</label>
-    <input type="email" id="email" placeholder="例：yamada@example.com">
-    <p class="note">登録・キャンセル・宿泊場所・交通・お手伝い・お風呂・個別スケジュールの変更をお知らせします。</p>
-  </div>
-
-  <div class="card">
-  </div>
 
   <div class="card">
     <label class="title" for="university">所属大学</label>
@@ -169,6 +161,7 @@ button.submit:hover { background:var(--ui-green-dark) !important; }
 
 <script>
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbyT56OPO5CQke_SPWvzqyVFbcbEodVqaUahc1QkmSvhzyZnT4TzR3SMnHwGuAOXeY-X5Q/exec';
+var NOMURA_API_URL = 'https://mgjximezlrioufyfrkdi.supabase.co/functions/v1/nomura-api';
 window.google = window.google || {};
 google.script = {
   url: { getLocation: function (cb) {
@@ -183,6 +176,17 @@ google.script = {
         if (prop === 'withFailureHandler') return function (fn) { return makeRunner(onSuccess, fn); };
         return function () {
           var args = Array.prototype.slice.call(arguments);
+          if (prop === 'getFormConfig' || prop === 'submitRegistration') {
+            fetch(NOMURA_API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ fn: prop, args: args }) })
+              .then(function (r) { return r.json().then(function (data) {
+                if (!r.ok || !data.ok) throw new Error(data.error || 'Supabase API error');
+                return data.result;
+              }); })
+              .then(function (result) { if (onSuccess) onSuccess(result); })
+              .catch(function (e) { if (onFailure) onFailure(e); });
+            return;
+          }
           fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
             body: JSON.stringify({ fn: prop, args: args }) })
             .then(function (r) { return r.json(); })
@@ -400,7 +404,6 @@ document.getElementById('submitBtn').onclick = function () {
   });
   var data = {
     name: document.getElementById('name').value,
-    email: document.getElementById('email').value,
     gender: document.getElementById('gender').value,
     university: uni,
     otherUniversity: document.getElementById('otherUniversity').value,
@@ -414,7 +417,6 @@ document.getElementById('submitBtn').onclick = function () {
     eventId: window.EVENT_ID || ''
   };
   if (!data.name.trim()) return showMsg('名前を入力してください', false);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) return showMsg('メールアドレスを入力してください', false);
   if (uni === 'そのほか' && !data.otherUniversity.trim()) return showMsg('大学名を入力してください', false);
   if (!data.activityDates.length) return showMsg('活動参加日を1日以上選択してください', false);
   if (uni !== 'そのほか') {
@@ -441,7 +443,7 @@ document.getElementById('submitBtn').onclick = function () {
   btn.disabled = true;
   google.script.run
     .withSuccessHandler(function (res) {
-      showMsg('登録が完了しました。確認メールを送りました。', true);
+      showMsg('登録が完了しました。', true);
       btn.disabled = false;
     })
     .withFailureHandler(function (e) {

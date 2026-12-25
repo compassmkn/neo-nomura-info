@@ -53,6 +53,7 @@ tr:last-child td { border-bottom:0 !important; }
 </div>
 <script>
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbyT56OPO5CQke_SPWvzqyVFbcbEodVqaUahc1QkmSvhzyZnT4TzR3SMnHwGuAOXeY-X5Q/exec';
+var NOMURA_API_URL = 'https://mgjximezlrioufyfrkdi.supabase.co/functions/v1/nomura-api';
 window.google = window.google || {};
 google.script = {
   url: { getLocation: function (cb) {
@@ -67,6 +68,17 @@ google.script = {
         if (prop === 'withFailureHandler') return function (fn) { return makeRunner(onSuccess, fn); };
         return function () {
           var args = Array.prototype.slice.call(arguments);
+          if (prop === 'getSchedule') {
+            fetch(NOMURA_API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ fn: prop, args: args }) })
+              .then(function (r) { return r.json().then(function (data) {
+                if (!r.ok || !data.ok) throw new Error(data.error || 'Supabase API error');
+                return data.result;
+              }); })
+              .then(function (result) { if (onSuccess) onSuccess(result); })
+              .catch(function (e) { if (onFailure) onFailure(e); });
+            return;
+          }
           fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
             body: JSON.stringify({ fn: prop, args: args }) })
             .then(function (r) { return r.json(); })

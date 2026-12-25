@@ -23,6 +23,8 @@ Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never copy the
 - `getLodgingFacilities`, `saveLodgingFacilities`
 - `saveRouteCandidates`, `saveDates`
 - `saveProgressValue`, `saveProgress`
+- `cancelRegistration`, `deleteRegistration`, `updateRegistration`, `saveScheduleAdditions`
+- `submitChangeRequest`, `getChangeRequests`, `decideChangeRequest`, `ackChangeRequest`
 - `createEvent`, `deleteEvent`
 
 Send the returned session token as `Authorization: Bearer <token>` for authenticated operations. Public reads are restricted to the fields needed by the existing public pages; write operations check the session role.

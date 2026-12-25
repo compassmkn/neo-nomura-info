@@ -444,11 +444,10 @@ Deno.serve(async (req: Request) => {
       const data = args[0] as Record<string, unknown>;
       const eventId = await resolveEventId(data?.eventId);
       const name = String(data?.name || "").trim();
-      const email = String(data?.email || "").trim();
       const activityDates = Array.isArray(data?.activityDates) ? data.activityDates.map(String) : [];
-      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !activityDates.length) return json({ ok: false, error: "入力内容を確認してください。" }, 400);
+      if (!name || !activityDates.length) return json({ ok: false, error: "名前と活動参加日を確認してください。" }, 400);
       const routes = data?.routes && typeof data.routes === "object" ? data.routes : {};
-      const row = { event_id: eventId, name, email, gender: data.gender || null, university: data.university || null,
+      const row = { event_id: eventId, name, email: null, gender: data.gender || null, university: data.university || null,
         university_other: data.otherUniversity || null, school_year: data.grade || null, activity_dates: activityDates,
         lodging_dates: Array.isArray(data.lodgingDates) ? data.lodgingDates.map(String) : [], transport_note: JSON.stringify(routes),
         free_route: data.freeRoute || null, wish_go_time: data.wishGoTime || null, wish_back_time: data.wishBackTime || null, status: "active" };

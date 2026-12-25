@@ -113,6 +113,98 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, result });
     }
     if (!session) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
+    if (fn === "getFormConfig" || fn === "getAdminConfig") {
+      const eventId = await resolveEventId(args[0]);
+      const days = await db("event_days?select=day,day_type&event_id=eq." + eventId + "&order=day.asc") as Array<{ day: string; day_type: string }>;
+      const routeRows = await db("route_options?select=university,segment,direction,option_text&active=eq.true&order=sort_order.asc,option_text.asc") as Array<{ university: string; segment: string; direction: string; option_text: string }>;
+      const universities = ["大阪大学", "愛媛大学", "福山市立大学", "そのほか"];
+      const segments: Record<string, string[][]> = {};
+      const routeCandidates: Record<string, Record<string, Record<string, string[]>>> = {};
+      for (const row of routeRows) {
+        if (!segments[row.university]) segments[row.university] = [];
+        const pair = row.segment.split("ー");
+        if (pair.length === 2 && !segments[row.university].some(x => x[0] === pair[0] && x[1] === pair[1])) segments[row.university].push(pair);
+        routeCandidates[row.university] ||= {};
+        routeCandidates[row.university][row.segment] ||= { "行き": [], "帰り": [] };
+        routeCandidates[row.university][row.segment][row.direction] ||= [];
+        routeCandidates[row.university][row.segment][row.direction].push(row.option_text);
+      }
+      const deadlineRows = await db("event_progress?select=value&event_id=eq." + eventId + "&progress_key=eq.recruitDeadline&limit=1") as Array<{ value: unknown }>;
+      return json({ ok: true, result: {
+        universities, genders: ["男性", "女性", "その他", "回答しない"],
+        grades: ["B1", "B2", "B3", "B4", "M1", "M2", "教員"],
+        activityDates: days.filter(x => x.day_type === "activity").map(x => x.day),
+        lodgingDates: days.filter(x => x.day_type === "lodging").map(x => x.day),
+        segments, routeCandidates, recruitDeadline: deadlineRows.length ? deadlineRows[0].value : ""
+      } });
+    }
+    if (fn === "getRegistrations") {
+      const eventId = await resolveEventId(args[0]);
+      const rows = await db("participants?select=id,name,gender,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,schedule_additions,lodging_note,status&event_id=eq." + eventId + "&order=created_at.asc") as Array<Record<string, unknown>>;
+      const lodgingRows = await db("lodging_assignments?select=participant_id,stay_date,lodging_option_id,lodging_options(name)&event_id=eq." + eventId) as Array<{ participant_id: string; stay_date: string; lodging_options?: { name?: string } | null }>;
+      return json({ ok: true, result: rows.map(row => {
+        const dates = (row.lodging_dates as string[]) || [];
+        const assigned = lodgingRows.filter(x => x.participant_id === row.id);
+        let routes = "{}";
+        try { routes = typeof row.transport_note === "string" ? row.transport_note : JSON.stringify(row.transport_note || {}); } catch { routes = "{}"; }
+        return { id: row.id, name: row.name, gender: row.gender, university: row.university === "そのほか" ? row.university_other || "そのほか" : row.university, grade: row.school_year,
+          activityDates: (row.activity_dates as string[] || []).join(", "), lodgingNights: dates.join(", "), routes, freeRoute: row.free_route || "",
+          additions: row.schedule_additions || "", lodging: assigned.length ? assigned.map(x => x.lodging_options?.name || "").filter(Boolean).join("、") : row.lodging_note || "",
+          timetable: [], cancelled: row.status === "cancelled" };
+      }) });
+    }
+    if (fn === "getManagers") {
+      const eventId = await resolveEventId(args[0]);
+      const rows = await db("event_responsibles?select=role_key,person_name&event_id=eq." + eventId) as Array<{ role_key: string; person_name: string | null }>;
+      const result: Record<string, string> = {};
+      for (const row of rows) result[row.role_key] = row.person_name || "";
+      return json({ ok: true, result });
+    }
+    if (fn === "getLodgingFacilities") {
+      const rows = await db("lodging_options?select=name,capacity&active=eq.true&order=sort_order.asc,name.asc");
+      return json({ ok: true, result: rows });
+    }
+    if (fn === "submitRegistration") {
+      const data = args[0] as Record<string, unknown>;
+      const eventId = await resolveEventId(data?.eventId);
+      const name = String(data?.name || "").trim();
+      const email = String(data?.email || "").trim();
+      const activityDates = Array.isArray(data?.activityDates) ? data.activityDates.map(String) : [];
+      if (!name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !activityDates.length) return json({ ok: false, error: "入力内容を確認してください。" }, 400);
+      const routes = data?.routes && typeof data.routes === "object" ? data.routes : {};
+      const row = { event_id: eventId, name, email, gender: data.gender || null, university: data.university || null,
+        university_other: data.otherUniversity || null, school_year: data.grade || null, activity_dates: activityDates,
+        lodging_dates: Array.isArray(data.lodgingDates) ? data.lodgingDates.map(String) : [], transport_note: JSON.stringify(routes),
+        free_route: data.freeRoute || null, wish_go_time: data.wishGoTime || null, wish_back_time: data.wishBackTime || null, status: "active" };
+      const inserted = await db("participants?select=id", "POST", row, "return=representation") as Array<{ id: string }>;
+      return json({ ok: true, result: { id: inserted[0]?.id || null } });
+    }
+    if (fn === "saveManager") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const eventId = await resolveEventId(args[0]);
+      const roleKey = String(args[1] || "");
+      if (!["lodging", "transport", "help", "bath", "localTransport"].includes(roleKey)) return json({ ok: false, error: "担当区分が不正です。" }, 400);
+      await db("event_responsibles?on_conflict=event_id,role_key", "POST", { event_id: eventId, role_key: roleKey, person_name: String(args[2] || "") }, "resolution=merge-duplicates,return=minimal");
+      return json({ ok: true, result: true });
+    }
+    if (fn === "saveLodgingFacilities") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const list = Array.isArray(args[0]) ? args[0] as Array<{ name: string; capacity: number }> : [];
+      const existing = await db("lodging_options?select=name") as Array<{ name: string }>;
+      const names = list.map(x => String(x.name || "").trim()).filter(Boolean);
+      for (const old of existing) if (!names.includes(old.name)) await db("lodging_options?name=eq." + encodeURIComponent(old.name), "PATCH", { active: false });
+      if (list.length) await db("lodging_options?on_conflict=name", "POST", list.filter(x => String(x.name || "").trim()).map((x, i) => ({ name: String(x.name).trim(), capacity: Math.max(0, Number(x.capacity) || 0), active: true, sort_order: i })), "resolution=merge-duplicates,return=minimal");
+      return json({ ok: true, result: { count: names.length } });
+    }
+    if (fn === "saveRouteCandidates") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const university = String(args[0] || ""), segment = String(args[1] || ""), direction = String(args[2] || "");
+      if (!["行き", "帰り"].includes(direction)) return json({ ok: false, error: "方向が不正です。" }, 400);
+      const candidates = Array.isArray(args[3]) ? args[3].map((x: unknown) => String(x).trim()).filter(Boolean) : [];
+      await db("route_options?university=eq." + encodeURIComponent(university) + "&segment=eq." + encodeURIComponent(segment) + "&direction=eq." + encodeURIComponent(direction), "PATCH", { active: false });
+      if (candidates.length) await db("route_options?on_conflict=university,segment,direction,option_text", "POST", candidates.map((option_text: string, i: number) => ({ university, segment, direction, option_text, sort_order: i, active: true })), "resolution=merge-duplicates,return=minimal");
+      return json({ ok: true, result: { count: candidates.length } });
+    }
     if (fn === "saveDates") {
       if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
       const kind = String(args[0] ?? "");

@@ -99,8 +99,16 @@ Deno.serve(async (req: Request) => {
 
     // Event names are public so the landing page can show the event list before login.
     if (fn === "getEvents") {
-      const rows = await db("events?select=id,legacy_event_id,name,starts_on,ends_on,registration_deadline,status&order=starts_on.asc.nullslast");
-      return json({ ok: true, result: rows });
+      const rows = await db("events?select=id,legacy_event_id,name,starts_on,ends_on,registration_deadline,status&order=starts_on.asc.nullslast") as Array<{ id: string; legacy_event_id: string | null; name: string; starts_on: string | null; ends_on: string | null; registration_deadline: string | null; status: string }>;
+      const result = await Promise.all(rows.map(async event => {
+        const days = await db("event_days?select=day&event_id=eq." + event.id + "&day_type=eq.activity&order=day.asc&limit=1") as Array<{ day: string }>;
+        const deadline = await db("event_progress?select=value&event_id=eq." + event.id + "&progress_key=eq.recruitDeadline&limit=1") as Array<{ value: unknown }>;
+        return { id: event.id, legacyId: event.legacy_event_id, name: event.name,
+          firstActivityDate: days[0]?.day || event.starts_on,
+          recruitDeadline: deadline.length ? deadline[0].value : event.registration_deadline,
+          startsOn: event.starts_on, endsOn: event.ends_on, status: event.status };
+      }));
+      return json({ ok: true, result });
     }
     if (fn === "getProgress") {
       const eventId = await resolveEventId(args[0]);

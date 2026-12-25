@@ -96,8 +96,8 @@ Deno.serve(async (req: Request) => {
 
     const auth = req.headers.get("authorization") || "";
     const session = await readSession(auth.replace(/^Bearer\s+/i, ""), secret);
-    if (!session) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
 
+    // Event names are public so the landing page can show the event list before login.
     if (fn === "getEvents") {
       const rows = await db("events?select=id,legacy_event_id,name,starts_on,ends_on,registration_deadline,status&order=starts_on.asc.nullslast");
       return json({ ok: true, result: rows });
@@ -106,9 +106,13 @@ Deno.serve(async (req: Request) => {
       const eventId = await resolveEventId(args[0]);
       const rows = await db("event_progress?select=progress_key,value&event_id=eq." + eventId) as Array<{ progress_key: string; value: unknown }>;
       const result: Record<string, unknown> = {};
-      for (const row of rows) result[row.progress_key] = row.value;
+      const publicKeys = new Set(["activityDatesStateV1", "activityDatesSavedV1", "recruitDeadline"]);
+      for (const row of rows) {
+        if (session || publicKeys.has(row.progress_key)) result[row.progress_key] = row.value;
+      }
       return json({ ok: true, result });
     }
+    if (!session) return json({ ok: false, error: "ログインの有効期限が切れました。再ログインしてください。" }, 401);
     if (fn === "saveProgressValue" || fn === "saveProgress") {
       if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
       const eventId = await resolveEventId(args[0]);

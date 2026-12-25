@@ -508,13 +508,6 @@ hr { border-color: #e4ebe4 !important; }
     
   </div>
   <div class="card" data-tab="basic">
-    <h2>編集パスワードの変更</h2>
-    <label>現在のパスワード</label><input type="password" id="passCurrent">
-    <label>新しいパスワード</label><input type="password" id="passNew">
-    <button class="save" id="changePass">パスワードを変更</button>
-    <div class="msg" id="msgChangePass"></div>
-  </div>
-  <div class="card" data-tab="basic">
     <h2>交通ルート候補</h2>
     <label>大学</label>
     <select id="routeUni"></select>
@@ -1827,7 +1820,6 @@ if (false) {
     .withFailureHandler(function (e) { msg.textContent = '変更に失敗しました: ' + e.message; })
     ;
 };
-document.getElementById('changePass').onclick = function () { document.getElementById('msgChangePass').textContent = 'パスワード変更はSupabase DashboardのSecretsから行ってください。'; };
 
 // タブ切り替え
 function showTab(tab) {
@@ -2299,7 +2291,30 @@ document.getElementById('autoAssign').onclick = function () {
 };
 loadFacilities();
 
+function fillRouteUI(universities) {
+  var uniSel = document.getElementById('routeUni');
+  uniSel.innerHTML = universities.map(function (u) { return '<option>' + u + '</option>'; }).join('');
+  uniSel.onchange = renderRouteSegs;
+  document.getElementById('routeSeg').onchange = loadRouteCands;
+  renderRouteSegs();
+}
+
+// ルート候補は全イベント共通。トップの「基本情報」ではイベントが未選択なので、読み込み用にだけ1件使う
+function loadRouteConfig() {
+  var msg = document.getElementById('msgRoutes');
+  function fail(e) { msg.textContent = 'ルート候補の読み込みに失敗しました: ' + e.message; }
+  google.script.run.withSuccessHandler(function (events) {
+    if (!events || !events.length) { msg.textContent = '先にイベントを登録すると、ルート候補を編集できます。'; return; }
+    google.script.run.withSuccessHandler(function (config) {
+      if (EVENT_ID) return;
+      CONFIG = Object.assign({}, config, { activityDates: [], lodgingDates: [], recruitDeadline: '' });
+      fillRouteUI(config.universities);
+    }).withFailureHandler(fail).getAdminConfig(events[0].id);
+  }).withFailureHandler(fail).getEvents();
+}
+
 function loadAdminConfig() {
+if (!EVENT_ID) return loadRouteConfig();
 google.script.run.withSuccessHandler(function (config) {
   CONFIG = config;
   config.activityDates.forEach(function (d) { state['活動'].selected[d] = true; });
@@ -2313,11 +2328,7 @@ google.script.run.withSuccessHandler(function (config) {
     }
     renderCal(kind);
   });
-  var uniSel = document.getElementById('routeUni');
-  uniSel.innerHTML = config.universities.map(function (u) { return '<option>' + u + '</option>'; }).join('');
-  uniSel.onchange = renderRouteSegs;
-  document.getElementById('routeSeg').onchange = loadRouteCands;
-  renderRouteSegs();
+  fillRouteUI(config.universities);
   renderAvailForms();
   if (typeof renderEditForm === 'function' && currentEditReg()) renderEditForm(currentEditReg());
   if (typeof renderHelpForm === 'function') renderHelpForm();

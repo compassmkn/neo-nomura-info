@@ -2487,7 +2487,9 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
     if (!table || !table.rows.length) throw new Error('印刷できる表がありません。');
     var w = window.open('', '_blank');
     if (!w) throw new Error('ポップアップがブロックされました。許可してから再実行してください。');
-    var clone = table.cloneNode(true);
+    var clone = container.cloneNode(true);
+    clone.removeAttribute('style');
+    clone.querySelectorAll('button,select,input').forEach(function (el) { el.remove(); });
     // 日付や時刻などの短い欄は途中で折り返さない
     clone.querySelectorAll('td').forEach(function (td) { if (td.textContent.trim().length <= 8) td.classList.add('short'); });
     w.document.open();
@@ -2499,9 +2501,9 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
       'table{width:100%!important;min-width:0!important;table-layout:auto}' +
       'th,td{white-space:normal!important;min-width:0!important;overflow-wrap:break-word}' +
       'td.short{white-space:nowrap!important}' +
-      '@media print{body{margin:0}}' +
+      '@media print{body{margin:0}}h3{font-size:14px;margin:14px 0 6px;break-after:avoid}p{font-size:10px}' +
       '</style></head><body><h1>' + title.replace(/[<>&"]/g, '') + '</h1>' +
-      clone.outerHTML + '<script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
+      clone.innerHTML + '<script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
     w.document.close();
   }
   document.querySelectorAll('.exportBtn').forEach(function (btn) {

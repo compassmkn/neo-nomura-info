@@ -31,7 +31,7 @@ Unresolved rows are retained in `legacy_import_conflicts`. Duplicate progress ke
 - `index.html`: login, event list, progress reads/writes, event create/delete, event dates, admin config, registrations, managers, lodging facilities, and route candidate operations route to Supabase.
 - `register.html`: form configuration and registration submission route to Supabase.
 - `schedule.html`: individual schedule reads route to Supabase.
-- Cancellation, registration updates/deletion, schedule additions, change requests, approval, and per-team acknowledgement are now implemented in the Edge Function and routed from `index.html`.
+- Cancellation, registration updates/deletion, schedule additions, manual lodging assignments, change requests, approval, and per-team acknowledgement are now implemented in the Edge Function and routed from `index.html`.
 - Event deletion is admin/toukatsu-only and calls the atomic backup-before-delete database function.
 - Legacy GAS remains as a fallback for advanced operations not yet migrated.
 

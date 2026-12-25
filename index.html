@@ -535,7 +535,7 @@ google.script = {
               .catch(function (e) { if (onFailure) onFailure(e); });
             return;
           }
-          var supabaseMethods = ['getEvents', 'getProgress', 'saveProgressValue', 'saveProgress', 'saveDates', 'getAdminConfig', 'getRegistrations', 'getManagers', 'saveManager', 'getLodgingFacilities', 'saveLodgingFacilities', 'saveRouteCandidates', 'cancelRegistration', 'deleteRegistration', 'updateRegistration', 'saveScheduleAdditions', 'submitChangeRequest', 'getChangeRequests', 'decideChangeRequest', 'ackChangeRequest', 'createEvent', 'deleteEvent'];
+          var supabaseMethods = ['getEvents', 'getProgress', 'saveProgressValue', 'saveProgress', 'saveDates', 'getAdminConfig', 'getRegistrations', 'getManagers', 'saveManager', 'getLodgingFacilities', 'saveLodgingFacilities', 'saveRouteCandidates', 'cancelRegistration', 'deleteRegistration', 'updateRegistration', 'saveScheduleAdditions', 'setLodging', 'addHelpSchedule', 'replaceHelpSchedule', 'submitChangeRequest', 'getChangeRequests', 'decideChangeRequest', 'ackChangeRequest', 'createEvent', 'deleteEvent'];
           if (supabaseMethods.indexOf(String(prop)) >= 0) {
             var token = sessionStorage.getItem('nomuraApiToken') || '';
             var headers = { 'Content-Type': 'application/json' };

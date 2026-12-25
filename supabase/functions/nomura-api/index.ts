@@ -354,6 +354,44 @@ Deno.serve(async (req: Request) => {
       }
       return json({ ok: true, result: { count, line: newLine } });
     }
+    if (fn === "getLocalTransportSchedules") {
+      const eventId = await resolveEventId(args[0]);
+      const rows = await db("local_transport_schedules?select=id,event_id,day,starts_at,ends_at,from_location,to_location,capacity,participant_ids,note&event_id=eq." + eventId + "&order=day.asc,starts_at.asc.nullsfirst") as Array<Record<string, unknown>>;
+      return json({ ok: true, result: rows });
+    }
+    if (fn === "saveLocalTransportSchedule") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const eventId = await resolveEventId(args[0]);
+      const item = (args[1] && typeof args[1] === "object" ? args[1] : {}) as Record<string, unknown>;
+      const day = String(item.day || "");
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)) return json({ ok: false, error: "日付を確認してください。" }, 400);
+      const from = String(item.fromLocation || "").trim(), to = String(item.toLocation || "").trim();
+      if (!from || !to) return json({ ok: false, error: "出発地と到着地を入力してください。" }, 400);
+      const ids = Array.isArray(item.participantIds) ? [...new Set(item.participantIds.map(String))] : [];
+      if (ids.length) {
+        const people = await db("participants?select=id&event_id=eq." + eventId + "&status=eq.active&id=in.(" + ids.map(encodeURIComponent).join(",") + ")") as Array<{id:string}>;
+        if (people.length !== ids.length) return json({ ok: false, error: "別イベントまたは無効な参加者が含まれています。" }, 400);
+      }
+      const payload = { event_id: eventId, day, starts_at: item.startsAt || null, ends_at: item.endsAt || null,
+        from_location: from, to_location: to, capacity: Math.max(0, Number(item.capacity) || 0),
+        participant_ids: ids, note: String(item.note || "").trim() || null };
+      const id = String(item.id || "");
+      if (id) {
+        const exists = await db("local_transport_schedules?select=id&event_id=eq." + eventId + "&id=eq." + encodeURIComponent(id) + "&limit=1") as Array<{id:string}>;
+        if (!exists.length) return json({ ok: false, error: "対象の予定が見つかりません。" }, 404);
+        await db("local_transport_schedules?id=eq." + encodeURIComponent(id) + "&event_id=eq." + eventId, "PATCH", payload, "return=minimal");
+        return json({ ok: true, result: { id } });
+      }
+      const inserted = await db("local_transport_schedules?select=id", "POST", payload, "return=representation") as Array<{id:string}>;
+      return json({ ok: true, result: { id: inserted[0]?.id || null } });
+    }
+    if (fn === "deleteLocalTransportSchedule") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const eventId = await resolveEventId(args[0]), id = String(args[1] || "");
+      if (!id) return json({ ok: false, error: "予定IDがありません。" }, 400);
+      await db("local_transport_schedules?id=eq." + encodeURIComponent(id) + "&event_id=eq." + eventId, "DELETE");
+      return json({ ok: true, result: true });
+    }
     if (fn === "autoAssignLodging") {
       if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
       const eventId = await resolveEventId(args[1] || args[0]);

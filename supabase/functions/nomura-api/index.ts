@@ -199,6 +199,9 @@ Deno.serve(async (req: Request) => {
     if (fn === "cancelRegistration") {
       const id = String(args[0] || "");
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
+      const email = String(args[1] || "").trim().toLowerCase();
+      const people = await db("participants?select=id,email&id=eq." + id + "&status=eq.active&limit=1") as Array<{ id: string; email: string | null }>;
+      if (!people.length || !people[0].email || people[0].email.toLowerCase() !== email) return json({ ok: false, error: "登録時のメールアドレスが一致しません。" }, 403);
       await db("participants?id=eq." + id + "&status=eq.active", "PATCH", { status: "cancelled" });
       return json({ ok: true, result: true });
     }

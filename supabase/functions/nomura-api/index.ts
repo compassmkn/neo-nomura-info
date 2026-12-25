@@ -77,6 +77,51 @@ function isPastDeadline(value: unknown, now = Date.now()) {
   return now >= Date.parse(m[1] + "T" + (m[2] || "23:59") + ":00+09:00") + 60000;
 }
 
+type Row = Record<string, unknown>;
+function buildTimetable(person: Row, helps: Row[], baths: Row[], locals: Row[]) {
+      const activity = (person.activity_dates as string[]) || [];
+      const lodging = (person.lodging_dates as string[]) || [];
+      const timeline: Array<{ date: string; time: string; content: string }> = [];
+      const add = (date: string, time: string, content: string) => { if (date) timeline.push({ date, time, content }); };
+      const shift = (date: string, days: number) => { const d = new Date(date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+      let routes: Record<string, Record<string, string>> = {};
+      try { routes = typeof person.transport_note === "string" ? JSON.parse(person.transport_note) : (person.transport_note as Record<string, Record<string, string>>) || {}; } catch { routes = {}; }
+      const order = ["大阪ー松山", "福山ー松山", "松山ー卯之町", "卯之町ー野村"];
+      for (const direction of ["行き", "帰り"]) {
+        const base = direction === "行き" ? activity[0] : activity[activity.length - 1];
+        const segments = direction === "行き" ? order : order.slice().reverse();
+        for (const segment of segments) {
+          const label = routes[segment]?.[direction];
+          if (!label || label === "利用しない") continue;
+          const match = label.match(/(\d{1,2}:\d{2})発/);
+          let date = base || "";
+          if (direction === "行き" && /翌\d{1,2}:\d{2}着/.test(label)) date = shift(date, -1);
+          add(date, match ? match[1] : "", direction + "（" + segment + "）： " + label);
+        }
+      }
+      for (const date of lodging) add(date, "夜", "宿泊" + (person.lodging_note ? "（" + person.lodging_note + "）" : ""));
+      const year = activity[0] ? activity[0].slice(0, 4) : String(new Date().getFullYear());
+      for (const line of String(person.schedule_additions || "").split("\n")) {
+        const m = line.trim().match(/^(\d{1,2})\/(\d{1,2})\s+(?:(\d{1,2}:\d{2})(?:\s*[-〜~–]\s*(\d{1,2}:\d{2}))?\s+)?(.+)$/);
+        if (m) add(year + "-" + m[1].padStart(2, "0") + "-" + m[2].padStart(2, "0"), m[3] || "", m[5] || m[4] || line.trim());
+      }
+      const hm = (v: unknown) => String(v || "").slice(0, 5);
+      const span = (a: unknown, b: unknown) => hm(a) + (b ? "-" + hm(b) : "");
+      for (const h of helps) add(String(h.day), span(h.starts_at, h.ends_at), "お手伝い： " + h.task + (h.belongings ? "（持ち物：" + h.belongings + "）" : ""));
+      for (const b of baths) add(String(b.day), span(b.starts_at, b.ends_at), "お風呂： " + (b.location || ""));
+      for (const t of locals) if (activity.includes(String(t.day))) add(String(t.day), span(t.starts_at, t.ends_at), "現地交通（" + (t.transport_mode || "") + "）： " + t.from_location + " → " + t.to_location);
+      timeline.sort((x, y) => x.date.localeCompare(y.date) || x.time.localeCompare(y.time));
+      return timeline;
+}
+
+async function loadPlans(own: string, eventFilter: string) {
+  return await Promise.all([
+    db("help_schedules?select=participant_id,day,starts_at,ends_at,task,belongings&" + own),
+    db("bath_schedules?select=participant_id,day,starts_at,ends_at,location&" + own),
+    db("local_transport_schedules?select=day,transport_mode,starts_at,ends_at,from_location,to_location&" + eventFilter),
+  ]) as [Row[], Row[], Row[]];
+}
+
 type TLeg={means:string;from:string;dep:string;to:string;arr:string;arrNext:boolean;cost?:string};
 const tn=(s:unknown)=>String(s??"").replace(/\s+/g,"");
 const tm=(s:unknown):number|null=>{const m=String(s??"").match(/(\d{1,2}):(\d{2})/);return m?+m[1]*60+ +m[2]:null;};
@@ -172,6 +217,7 @@ Deno.serve(async (req: Request) => {
       const eventId = await resolveEventId(args[0]);
       const rows = await db("participants?select=id,name,gender,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,wish_go_time,wish_back_time,schedule_additions,lodging_note,status&event_id=eq." + eventId + "&order=created_at.asc") as Array<Record<string, unknown>>;
       const lodgingRows = await db("lodging_assignments?select=participant_id,stay_date,lodging_option_id,lodging_options(name)&event_id=eq." + eventId) as Array<{ participant_id: string; stay_date: string; lodging_options?: { name?: string } | null }>;
+      const [helps, baths, locals] = await loadPlans("event_id=eq." + eventId, "event_id=eq." + eventId);
       return json({ ok: true, result: rows.map(row => {
         const dates = (row.lodging_dates as string[]) || [];
         const assigned = lodgingRows.filter(x => x.participant_id === row.id);
@@ -180,7 +226,7 @@ Deno.serve(async (req: Request) => {
         return { id: row.id, name: row.name, gender: row.gender, university: row.university === "そのほか" ? row.university_other || "そのほか" : row.university, grade: row.school_year,
           activityDates: (row.activity_dates as string[] || []).join(", "), lodgingNights: dates.join(", "), routes, freeRoute: row.free_route || "", wishGoTime: row.wish_go_time || "", wishBackTime: row.wish_back_time || "",
           additions: row.schedule_additions || "", lodging: assigned.length ? [...new Set(assigned.map(x => x.lodging_options?.name || "").filter(Boolean))].join("、") : row.lodging_note || "",
-          timetable: [], cancelled: row.status === "cancelled" };
+          timetable: row.status === "cancelled" ? [] : buildTimetable(row, helps.filter(x => x.participant_id === row.id), baths.filter(x => x.participant_id === row.id), locals), cancelled: row.status === "cancelled" };
       }) });
     }
     if (fn === "getSchedule") {
@@ -189,42 +235,9 @@ Deno.serve(async (req: Request) => {
       const rows = await db("participants?select=id,event_id,name,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,schedule_additions,lodging_note&id=eq." + participantId + "&status=eq.active&limit=1") as Array<Record<string, unknown>>;
       if (!rows.length) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
       const person = rows[0];
-      const activity = (person.activity_dates as string[]) || [];
-      const lodging = (person.lodging_dates as string[]) || [];
-      const timeline: Array<{ date: string; time: string; content: string }> = [];
-      const add = (date: string, time: string, content: string) => { if (date) timeline.push({ date, time, content }); };
-      const shift = (date: string, days: number) => { const d = new Date(date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
-      let routes: Record<string, Record<string, string>> = {};
-      try { routes = typeof person.transport_note === "string" ? JSON.parse(person.transport_note) : (person.transport_note as Record<string, Record<string, string>>) || {}; } catch { routes = {}; }
-      const order = ["大阪ー松山", "福山ー松山", "松山ー卯之町", "卯之町ー野村"];
-      for (const direction of ["行き", "帰り"]) {
-        const base = direction === "行き" ? activity[0] : activity[activity.length - 1];
-        const segments = direction === "行き" ? order : order.slice().reverse();
-        for (const segment of segments) {
-          const label = routes[segment]?.[direction];
-          if (!label || label === "利用しない") continue;
-          const match = label.match(/(\d{1,2}:\d{2})発/);
-          let date = base || "";
-          if (direction === "行き" && /翌\d{1,2}:\d{2}着/.test(label)) date = shift(date, -1);
-          add(date, match ? match[1] : "", direction + "（" + segment + "）： " + label);
-        }
-      }
-      for (const date of lodging) add(date, "夜", "宿泊" + (person.lodging_note ? "（" + person.lodging_note + "）" : ""));
-      const year = activity[0] ? activity[0].slice(0, 4) : String(new Date().getFullYear());
-      for (const line of String(person.schedule_additions || "").split("\n")) {
-        const m = line.trim().match(/^(\d{1,2})\/(\d{1,2})\s+(?:(\d{1,2}:\d{2})(?:\s*[-〜~–]\s*(\d{1,2}:\d{2}))?\s+)?(.+)$/);
-        if (m) add(year + "-" + m[1].padStart(2, "0") + "-" + m[2].padStart(2, "0"), m[3] || "", m[5] || m[4] || line.trim());
-      }
       const own = "event_id=eq." + person.event_id + "&participant_id=eq." + participantId;
-      const hm = (v: unknown) => String(v || "").slice(0, 5);
-      const span = (a: unknown, b: unknown) => hm(a) + (b ? "-" + hm(b) : "");
-      const helps = await db("help_schedules?select=day,starts_at,ends_at,task,belongings&" + own) as Array<Record<string, unknown>>;
-      for (const h of helps) add(String(h.day), span(h.starts_at, h.ends_at), "お手伝い： " + h.task + (h.belongings ? "（持ち物：" + h.belongings + "）" : ""));
-      const baths = await db("bath_schedules?select=day,starts_at,ends_at,location&" + own) as Array<Record<string, unknown>>;
-      for (const b of baths) add(String(b.day), span(b.starts_at, b.ends_at), "お風呂： " + (b.location || ""));
-      const locals = await db("local_transport_schedules?select=day,transport_mode,starts_at,ends_at,from_location,to_location&event_id=eq." + person.event_id) as Array<Record<string, unknown>>;
-      for (const t of locals) if (activity.includes(String(t.day))) add(String(t.day), span(t.starts_at, t.ends_at), "現地交通（" + (t.transport_mode || "") + "）： " + t.from_location + " → " + t.to_location);
-      timeline.sort((x, y) => x.date.localeCompare(y.date) || x.time.localeCompare(y.time));
+      const [helps, baths, locals] = await loadPlans(own, "event_id=eq." + person.event_id);
+      const timeline = buildTimetable(person, helps, baths, locals);
       return json({ ok: true, result: { name: person.name, university: person.university === "そのほか" ? person.university_other || "そのほか" : person.university, grade: person.school_year, timetable: timeline } });
     }
     if (fn === "cancelRegistration") {

@@ -1036,7 +1036,7 @@ function renderTables() {
     orderKeys.forEach(function (key) {
       var g = groups[key];
       g.legs.forEach(function (leg, i) {
-        rows.push([i === 0 ? g.arrDate : '', i === 0 ? g.names.join('') : '',
+        rows.push([i === 0 ? g.arrDate : '', i === 0 ? g.names.join('、') : '',
           i === 0 ? g.university : '', leg.means, leg.depDate + leg.dep, leg.from,
           leg.arr, leg.to, '', '', '']);
       });
@@ -2239,12 +2239,6 @@ if (clearRecruitBtn) clearRecruitBtn.onclick = function () { saveRecruitDeadline
 var participantsPdfBtn = document.getElementById('participantsPdfBtn');
 if (participantsPdfBtn) participantsPdfBtn.onclick = function () { window.print(); };
 
-var lodgingPdfBtn = document.getElementById('lodgingPdfBtn');
-if (lodgingPdfBtn) lodgingPdfBtn.onclick = function () {
-  document.body.classList.add('print-lodging');
-  window.print();
-  setTimeout(function () { document.body.classList.remove('print-lodging'); }, 500);
-};
 function loadProgress() {
   google.script.run.withSuccessHandler(function (prog) {
     PROGRESS = prog || {};
@@ -2494,12 +2488,18 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
     var w = window.open('', '_blank');
     if (!w) throw new Error('ポップアップがブロックされました。許可してから再実行してください。');
     var clone = table.cloneNode(true);
+    // 日付や時刻などの短い欄は途中で折り返さない
+    clone.querySelectorAll('td').forEach(function (td) { if (td.textContent.trim().length <= 8) td.classList.add('short'); });
     w.document.open();
     w.document.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>' +
       title.replace(/[<>&"]/g, '') + '</title><style>' +
       '@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#111}h1{font-size:18px;margin:0 0 12px}' +
       'table{border-collapse:collapse;width:100%;font-size:9pt}th,td{border:1px solid #777;padding:4px 6px;vertical-align:top}' +
       'th{background:#eee}tr{break-inside:avoid}button{display:none}' +
+      'table{width:100%!important;min-width:0!important;table-layout:auto}' +
+      'th,td{white-space:normal!important;min-width:0!important;overflow-wrap:break-word}' +
+      'td.short{white-space:nowrap!important}' +
+      '@media print{body{margin:0}}' +
       '</style></head><body><h1>' + title.replace(/[<>&"]/g, '') + '</h1>' +
       clone.outerHTML + '<script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
     w.document.close();
@@ -2527,6 +2527,11 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
     var msg = document.getElementById('msgParticipantsPdf');
     try { printTable('tableParticipants', eventLabel() + ' 参加者表'); if (msg) msg.textContent = '印刷画面から「PDFとして保存」を選択してください。'; }
     catch (e) { if (msg) msg.textContent = 'PDF作成に失敗しました: ' + e.message; }
+  };
+  var lodgingBtn = document.getElementById('lodgingPdfBtn');
+  if (lodgingBtn) lodgingBtn.onclick = function () {
+    try { printTable('tableLodging', eventLabel() + ' 宿泊表'); }
+    catch (e) { alert('PDF作成に失敗しました: ' + e.message); }
   };
   document.addEventListener('click', function (event) {
     var transportBtn = event.target.closest && event.target.closest('#transportPdfBtn');

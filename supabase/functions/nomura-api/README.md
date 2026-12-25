@@ -1,31 +1,34 @@
 # NEO Nomura API Edge Function
 
-The `nomura-api` Edge Function is deployed to the Supabase project. It deliberately returns
-`503 Server setup incomplete` until all application secrets below are configured.
+The `nomura-api` Edge Function is deployed to the connected Supabase project. It uses custom HMAC-signed 8-hour sessions because the site uses shared passwords rather than individual Supabase Auth accounts.
 
 ## Required Edge Function secrets
 
 Set these in Supabase Dashboard → Edge Functions → Secrets:
 
 - `SITE_PASSWORD`: shared password for ordinary site access
-- `ADMIN_PASSWORD`: admin password
+- `ADMIN_PASSWORD`: administrator password
 - `TOUKATSU_PASSWORD`: separate 野村統括 password
-- `SESSION_SECRET`: a random secret of at least 32 bytes, used to sign 8-hour sessions
+- `SESSION_SECRET`: random secret (at least 32 bytes) used to sign sessions
 
-Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions.
-Never copy the service-role key into HTML, GitHub, or a browser.
+Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never copy the service-role key into HTML, GitHub, or chat.
 
-Do not commit the password values. Do not send them in ChatGPT.
+## Implemented operations
 
-## Current API foundation
+- `health`, `login`
+- `getEvents`, `getProgress`
+- `getFormConfig`, `getAdminConfig`
+- `getRegistrations`, `submitRegistration`, `getSchedule`
+- `getManagers`, `saveManager`
+- `getLodgingFacilities`, `saveLodgingFacilities`
+- `saveRouteCandidates`, `saveDates`
+- `saveProgressValue`, `saveProgress`
+- `createEvent`, `deleteEvent`
 
-- `POST { fn: "health" }`
-- `POST { fn: "login", args: [password] }` returns a signed session token and role
-- `POST { fn: "getEvents" }` requires a valid session
-- `POST { fn: "createEvent", args: [name] }` requires admin/toukatsu
-- `POST { fn: "deleteEvent", args: [uuid] }` requires admin/toukatsu and uses the atomic backup RPC
+Send the returned session token as `Authorization: Bearer <token>` for authenticated operations. Public reads are restricted to the fields needed by the existing public pages; write operations check the session role.
 
-Send the returned session token as `Authorization: Bearer <token>`.
+## Frontend boundary
 
-The remaining legacy GAS operations are intentionally not enabled yet. They will be
-ported and tested against the normalized event-scoped tables before the frontend is switched.
+The index page routes the implemented event, configuration, registration-list, manager, facility, route-candidate, date, progress, create, and delete operations to Supabase. `register.html` uses Supabase for form configuration and submission. `schedule.html` uses Supabase for individual schedule reads.
+
+Other advanced legacy GAS operations still use the old GAS endpoint and are not considered migrated. The live site must not be switched to a full Supabase-only mode until these remaining operations are implemented and tested.

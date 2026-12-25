@@ -7,7 +7,7 @@
 - PR #1: Draft / open / unmerged
 - 本番サイトの切替は未実施
 - Supabase project: `mgjximezlrioufyfrkdi`
-- Edge Function `nomura-api`: ACTIVE / version 31 / `verify_jwt=false`（関数内でHMAC署名セッションを検証）
+- Edge Function `nomura-api`: ACTIVE / version 32 / `verify_jwt=false`（関数内でHMAC署名セッションを検証）
 
 ## データ・セキュリティ監査
 
@@ -41,10 +41,18 @@
 ## 実行テストの状態
 
 - DB読み取りによる整合性・権限監査は実施済み
-- Edge Functionの稼働状態とversion 31を再確認済み
+- Edge Functionの稼働状態とversion 32を再確認済み
 - 現地交通テーブルは一時テストデータでINSERT→UPDATE→DELETEをDB内で実行し、正常終了を確認（実データは残していない）
+- 風呂予定API（一覧・登録・削除）を追加し、Edge Function version 32としてデプロイ済み。ブラウザ/API実行テストは未実施
 - ブラウザ/API実リクエストによるログイン・登録・更新・キャンセル・PDF生成・イベント削除のE2Eテストは未実施
 - 実データに対する削除・宿泊自動割当などの変更操作は実行していない
+
+## 2026-12-26 追加実装：風呂予定
+
+- 既存の参加者 `schedule_additions` 文字列への書き込みをやめ、`bath_schedules` にイベント単位で保存するAPIへ移行。
+- 一覧・複数参加者への登録・1件削除を実装。参加者IDが同じイベントの有効登録であること、活動日であること、時間・内容をサーバー側で検証。
+- 風呂予定表はSupabaseから読み込み、管理者／統括のみ削除操作を表示。
+- API version 32としてデプロイ済み。DBの一時データCRUDと実ブラウザからの操作は未検証。
 
 ## 2026-12-26 追加実装：現地交通
 

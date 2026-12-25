@@ -356,29 +356,20 @@ Deno.serve(async (req: Request) => {
     }
     if (fn === "getLocalTransportSchedules") {
       const eventId = await resolveEventId(args[0]);
-      const rows = await db("local_transport_schedules?select=id,event_id,day,starts_at,ends_at,from_location,to_location,capacity,participant_ids,note&event_id=eq." + eventId + "&order=day.asc,starts_at.asc.nullsfirst") as Array<Record<string, unknown>>;
+      const rows = await db("local_transport_schedules?select=id,event_id,day,transport_mode,starts_at,ends_at,from_location,to_location&event_id=eq." + eventId + "&order=day.asc,starts_at.asc.nullsfirst") as Array<Record<string, unknown>>;
       return json({ ok: true, result: rows });
     }
     if (fn === "saveLocalTransportSchedule") {
       if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
       const eventId = await resolveEventId(args[0]);
       const item = (args[1] && typeof args[1] === "object" ? args[1] : {}) as Record<string, unknown>;
-      const day = String(item.day || "");
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)) return json({ ok: false, error: "日付を確認してください。" }, 400);
+      const day = String(item.day || ""), mode = String(item.transportMode || "").trim();
       const from = String(item.fromLocation || "").trim(), to = String(item.toLocation || "").trim();
-      if (!from || !to) return json({ ok: false, error: "出発地と到着地を入力してください。" }, 400);
-      const ids = Array.isArray(item.participantIds) ? [...new Set(item.participantIds.map(String))] : [];
-      if (ids.length) {
-        const people = await db("participants?select=id&event_id=eq." + eventId + "&status=eq.active&id=in.(" + ids.map(encodeURIComponent).join(",") + ")") as Array<{id:string}>;
-        if (people.length !== ids.length) return json({ ok: false, error: "別イベントまたは無効な参加者が含まれています。" }, 400);
-      }
-      const capacity = Math.max(0, Number(item.capacity) || 0);
-      if (capacity > 0 && ids.length > capacity) return json({ ok: false, error: "割当人数が定員を超えています。" }, 400);
+      const start = String(item.startsAt || ""), end = String(item.endsAt || "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !mode || !from || !to || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) return json({ ok: false, error: "移動日・移動手段・出発場所／時刻・到着場所／時刻をすべて入力してください。" }, 400);
       const dayRows = await db("event_days?select=day&event_id=eq." + eventId + "&day=eq." + day + "&limit=1") as Array<{day:string}>;
       if (!dayRows.length) return json({ ok: false, error: "このイベントに設定されていない日付です。" }, 400);
-      const payload = { event_id: eventId, day, starts_at: item.startsAt || null, ends_at: item.endsAt || null,
-        from_location: from, to_location: to, capacity,
-        participant_ids: ids, note: String(item.note || "").trim() || null };
+      const payload = { event_id: eventId, day, transport_mode: mode, starts_at: start, ends_at: end, from_location: from, to_location: to, capacity: 0, participant_ids: [] };
       const id = String(item.id || "");
       if (id) {
         const exists = await db("local_transport_schedules?select=id&event_id=eq." + eventId + "&id=eq." + encodeURIComponent(id) + "&limit=1") as Array<{id:string}>;

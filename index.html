@@ -2367,7 +2367,7 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
       'table{border-collapse:collapse;width:100%;font-size:9pt}th,td{border:1px solid #777;padding:4px 6px;vertical-align:top}' +
       'th{background:#eee}tr{break-inside:avoid}button{display:none}' +
       '</style></head><body><h1>' + title.replace(/[<>&"]/g, '') + '</h1>' +
-      clone.outerHTML + '<script>window.onload=function(){window.focus();window.print();};<\\/script></body></html>');
+      clone.outerHTML + '<script>window.onload=function(){window.focus();window.print();};<\//script></body></html>');
     w.document.close();
   }
   document.querySelectorAll('.exportBtn').forEach(function (btn) {

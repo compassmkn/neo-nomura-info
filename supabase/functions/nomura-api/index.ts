@@ -70,6 +70,13 @@ async function resolveEventId(value: unknown) {
 }
 
 
+// Deadline is saved as Japan time ("2027-01-28T23:59"). A date alone means the end of that day; empty means no deadline.
+function isPastDeadline(value: unknown, now = Date.now()) {
+  const m = String(value ?? "").trim().match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/);
+  if (!m) return false;
+  return now >= Date.parse(m[1] + "T" + (m[2] || "23:59") + ":00+09:00") + 60000;
+}
+
 type TLeg={means:string;from:string;dep:string;to:string;arr:string;arrNext:boolean;cost?:string};
 const tn=(s:unknown)=>String(s??"").replace(/\s+/g,"");
 const tm=(s:unknown):number|null=>{const m=String(s??"").match(/(\d{1,2}):(\d{2})/);return m?+m[1]*60+ +m[2]:null;};
@@ -527,6 +534,10 @@ Deno.serve(async (req: Request) => {
     if (fn === "submitRegistration") {
       const data = args[0] as Record<string, unknown>;
       const eventId = await resolveEventId(data?.eventId);
+      if (!["admin", "toukatsu"].includes(session?.role)) {
+        const saved = await db("event_progress?select=value&event_id=eq." + eventId + "&progress_key=eq.recruitDeadline&limit=1") as Array<{ value: unknown }>;
+        if (isPastDeadline(saved[0]?.value)) return json({ ok: false, error: "募集期限を過ぎているため登録できません。管理担当者へ連絡してください。" }, 403);
+      }
       const name = String(data?.name || "").trim();
       const activityDates = Array.isArray(data?.activityDates) ? data.activityDates.map(String) : [];
       if (!name || !activityDates.length) return json({ ok: false, error: "名前と活動参加日を確認してください。" }, 400);

@@ -747,10 +747,14 @@ function toggleDay(kind, k) {
 
 function saveDatesUI(kind) {
   var msg = document.getElementById(kind === '活動' ? 'msgActivity' : 'msgLodging');
+  var dates = Object.keys(state[kind].selected).sort();
   google.script.run
-    .withSuccessHandler(function (r) { msg.textContent = '保存しました（' + r.count + '日）'; })
+    .withSuccessHandler(function (r) {
+      msg.textContent = '保存しました（' + r.count + '日）';
+      if (CONFIG) { CONFIG[kind === '活動' ? 'activityDates' : 'lodgingDates'] = dates; renderAvailForms(); }
+    })
     .withFailureHandler(function (e) { msg.textContent = '保存に失敗しました: ' + e.message; })
-    .saveDates(kind, Object.keys(state[kind].selected).sort(), PASSCODE, EVENT_ID);
+    .saveDates(kind, dates, PASSCODE, EVENT_ID);
 }
 
 function segmentKey(seg) { return seg[0] + 'ー' + seg[1]; }
@@ -1986,7 +1990,10 @@ function renderLodgingList() {
 document.getElementById('saveFacilities').onclick = function () {
   var list = collectFacilities();
   google.script.run
-    .withSuccessHandler(function () { lodgingMsg('宿泊先を保存しました。'); loadFacilities();
+    .withSuccessHandler(function () { lodgingMsg('宿泊先を保存しました。'); loadFacilities(); })
+    .withFailureHandler(function (e) { lodgingMsg('エラー: ' + e.message); })
+    .saveLodgingFacilities(list, PASSCODE);
+};
 document.querySelectorAll('input[name="assignMode"]').forEach(function (r) {
   r.onchange = function () {
     document.getElementById('autoArea').style.display = r.value === 'auto' ? '' : 'none';
@@ -2200,10 +2207,6 @@ function loadProgress() {
   }).getProgress(EVENT_ID);
 }
 loadProgress();
- })
-    .withFailureHandler(function (e) { lodgingMsg('エラー: ' + e.message); })
-    .saveLodgingFacilities(list, PASSCODE);
-};
 document.getElementById('autoAssign').onclick = function () {
   if (!confirm('宿泊する登録者全員を自動で割り振ります。よろしいですか？')) return;
   google.script.run
@@ -2243,6 +2246,7 @@ google.script.run.withSuccessHandler(function (config) {
   uniSel.onchange = renderRouteSegs;
   document.getElementById('routeSeg').onchange = loadRouteCands;
   renderRouteSegs();
+  renderAvailForms();
   if (typeof renderEditForm === 'function' && currentEditReg()) renderEditForm(currentEditReg());
   if (typeof renderHelpForm === 'function') renderHelpForm();
 }).getAdminConfig(EVENT_ID);
@@ -2265,6 +2269,13 @@ google.script.run.withSuccessHandler(function (config) {
   document.getElementById('localTransportReset').onclick=reset;
   root.addEventListener('click',function(ev){var edit=ev.target.closest('[data-local-edit]'),del=ev.target.closest('[data-local-delete]');if(edit){var x=schedules.filter(function(y){return y.id===edit.getAttribute('data-local-edit');})[0];if(!x)return;put('localTransportId',x.id);put('localTransportDay',x.day);put('localTransportMode',x.transport_mode);put('localTransportFrom',x.from_location);put('localTransportStart',(x.starts_at||'').slice(0,5));put('localTransportTo',x.to_location);put('localTransportEnd',(x.ends_at||'').slice(0,5));document.getElementById('localTransportFormTitle').textContent='移動予定を編集';root.scrollIntoView({behavior:'smooth',block:'start'});}if(del){var id=del.getAttribute('data-local-delete');if(!confirm('この移動予定を削除しますか？'))return;google.script.run.withSuccessHandler(load).withFailureHandler(function(e){alert('削除失敗：'+e.message);}).deleteLocalTransportSchedule(EVENT_ID,id);}});
   var previous='';setInterval(function(){if(window.EVENT_ID&&window.EVENT_ID!==previous){previous=window.EVENT_ID;reset();load();}},1000);
+})();
+</script>
+<style>body:not(.bath-open) [id^="bathCard"]{display:none !important}</style>
+<script>
+(function(){
+  function sync(){var tabs=document.getElementById('tabs');document.body.classList.toggle('bath-open',!!(tabs&&tabs.offsetParent&&window.CURRENT_TAB==='bath'));}
+  setInterval(sync,300);document.addEventListener('click',function(){setTimeout(sync,0);});sync();
 })();
 </script>
 </body>
@@ -2409,11 +2420,18 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
       try {
         var card = btn.closest('.card');
         var table = card && card.querySelector('table');
+        if (card && /^(bath|help)$/.test(card.getAttribute('data-tab'))) {
+          var box = table && table.closest('[id^="table"]');
+          printTable(box && box.id, eventLabel() + ' ' + card.querySelector('h2').textContent);
+          if (msg) msg.textContent = '印刷画面から「PDFとして保存」を選択してください。';
+          return;
+        }
         downloadCsv(table, eventLabel() + '_' + safeName(card && card.querySelector('h2') ? card.querySelector('h2').textContent : '表') + '.csv');
         if (msg) msg.textContent = 'CSVをダウンロードしました。ExcelやGoogleスプレッドシートで開けます。';
       } catch (e) { if (msg) msg.textContent = '出力に失敗しました: ' + e.message; }
     };
   });
+  document.querySelectorAll('.card[data-tab="bath"] .exportBtn, .card[data-tab="help"] .exportBtn').forEach(function (btn) { btn.textContent = 'PDFで出力'; });
   var participantsBtn = document.getElementById('participantsPdfBtn');
   if (participantsBtn) participantsBtn.onclick = function () {
     var msg = document.getElementById('msgParticipantsPdf');

@@ -383,6 +383,7 @@ hr { border-color: #e4ebe4 !important; }
   </div>
 <div class="card" data-tab="help" data-edit-only="1">
     <h2>お手伝いの登録</h2>
+    <input type="hidden" id="helpScheduleId" value="">
     <label>日付</label><select id="helpDate"></select>
     <label>開始時間</label><input id="helpStart" type="time">
     <label>終了時間</label><input id="helpEnd" type="time">
@@ -552,7 +553,7 @@ google.script = {
               .catch(function (e) { if (onFailure) onFailure(e); });
             return;
           }
-          var supabaseMethods = ['getBathSchedules', 'addBathSchedule', 'deleteBathSchedule', 'getLocalTransportSchedules', 'saveLocalTransportSchedule', 'deleteLocalTransportSchedule', 'autoAssignLodging', 'proposeTransportChanges', 'applyTransportChanges', 'checkTransport', 'getEvents', 'getProgress', 'saveProgressValue', 'saveProgress', 'saveDates', 'getAdminConfig', 'getRegistrations', 'getManagers', 'saveManager', 'getLodgingFacilities', 'saveLodgingFacilities', 'saveRouteCandidates', 'cancelRegistration', 'deleteRegistration', 'updateRegistration', 'saveScheduleAdditions', 'setLodging', 'addHelpSchedule', 'replaceHelpSchedule', 'submitChangeRequest', 'getChangeRequests', 'decideChangeRequest', 'ackChangeRequest', 'createEvent', 'deleteEvent'];
+          var supabaseMethods = ['getHelpSchedules', 'updateHelpSchedule', 'deleteHelpSchedule', 'getBathSchedules', 'addBathSchedule', 'deleteBathSchedule', 'getLocalTransportSchedules', 'saveLocalTransportSchedule', 'deleteLocalTransportSchedule', 'autoAssignLodging', 'proposeTransportChanges', 'applyTransportChanges', 'checkTransport', 'getEvents', 'getProgress', 'saveProgressValue', 'saveProgress', 'saveDates', 'getAdminConfig', 'getRegistrations', 'getManagers', 'saveManager', 'getLodgingFacilities', 'saveLodgingFacilities', 'saveRouteCandidates', 'cancelRegistration', 'deleteRegistration', 'updateRegistration', 'saveScheduleAdditions', 'setLodging', 'addHelpSchedule', 'replaceHelpSchedule', 'submitChangeRequest', 'getChangeRequests', 'decideChangeRequest', 'ackChangeRequest', 'createEvent', 'deleteEvent'];
           if (supabaseMethods.indexOf(String(prop)) >= 0) {
             var token = sessionStorage.getItem('nomuraApiToken') || '';
             var headers = { 'Content-Type': 'application/json' };
@@ -2433,5 +2434,74 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
     var msg = document.getElementById('msgChangePass');
     if (msg) msg.textContent = 'パスワード変更はまだ移行中です。Supabase Dashboard の Edge Functions → Secrets で SITE_PASSWORD を更新してください。ADMIN_PASSWORD と TOUKATSU_PASSWORD は別の権限用パスワードです。';
   };
+})();
+</script>
+
+<script>
+(function(){
+  function q(sel){return document.querySelector(sel)}
+  function qa(sel){return Array.prototype.slice.call(document.querySelectorAll(sel))}
+  function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+  function eid(){try{return EVENT_ID||''}catch(e){return ''}}
+  function editable(){return ['admin','toukatsu'].indexOf(sessionStorage.getItem('nomuraApiRole')||'')>=0}
+  function reset(){var id=q('#helpScheduleId');if(id)id.value='';['#helpStart','#helpEnd','#helpContent','#helpItems'].forEach(function(sel){var el=q(sel);if(el)el.value=''});qa('#helpParticipants input').forEach(function(c){c.checked=false});var b=q('#addHelp');if(b)b.textContent='お手伝いを登録'}
+  function render(rows){
+    window.__HELP_SCHEDULES=rows||[];
+    var tb=q('#tableHelp');if(!tb)return;
+    var can=editable();
+    var html='<table><thead><tr><th>日付</th><th>時間</th><th>参加者</th><th>内容</th><th>持ち物</th>'+(can?'<th></th>':'')+'</tr></thead><tbody>';
+    html+=(rows||[]).map(function(r){return '<tr><td>'+esc(r.day)+'</td><td>'+esc((r.starts_at||'').slice(0,5))+'-'+esc((r.ends_at||'').slice(0,5))+'</td><td>'+esc(r.participant_name||'')+'</td><td>'+esc(r.task||'')+'</td><td>'+esc(r.belongings||'')+'</td>'+(can?'<td><button type="button" data-help-edit="'+esc(r.id)+'">編集</button> <button type="button" data-help-delete="'+esc(r.id)+'">削除</button></td>':'')+'</tr>'}).join('');
+    html+='</tbody></table>'+(rows&&rows.length?'':'<p class="note">お手伝いの登録はまだありません</p>');
+    tb.innerHTML=html;
+  }
+  function refresh(){
+    var event=eid();if(!event||!sessionStorage.getItem('nomuraApiToken'))return;
+    google.script.run.withSuccessHandler(function(rows){render(rows||[])}).withFailureHandler(function(e){var tb=q('#tableHelp');if(tb)tb.innerHTML='<p class="note">お手伝い予定の読み込みに失敗しました: '+esc(e&&e.message||e)+'</p>'}).getHelpSchedules(event);
+  }
+  function wire(){
+    var btn=q('#addHelp');if(!btn||btn.dataset.supabaseHelp==='1')return;
+    btn.dataset.supabaseHelp='1';
+    btn.onclick=function(ev){
+      if(ev)ev.preventDefault();
+      var event=eid(), token=sessionStorage.getItem('nomuraApiToken')||'';
+      var day=q('#helpDate').value,start=q('#helpStart').value,end=q('#helpEnd').value,task=q('#helpContent').value.trim(),belongings=q('#helpItems').value.trim();
+      var ids=qa('#helpParticipants input:checked').map(function(c){return c.value});
+      var editing=q('#helpScheduleId').value;
+      var msg=q('#msgHelp');
+      function show(t){if(msg)msg.textContent=t}
+      if(!event||!token){show('ログインしてから登録してください');return}
+      if(!day||!start||!end||!task){show('日付・開始／終了時間・内容を入力してください');return}
+      if(!ids.length|| (editing&&ids.length!==1)){show('参加者を1人以上選択してください（編集時は1人）');return}
+      btn.disabled=true;show('保存中…');
+      var runner=google.script.run.withSuccessHandler(function(){btn.disabled=false;show('保存しました');reset();refresh()}).withFailureHandler(function(e){btn.disabled=false;show('保存に失敗しました: '+(e&&e.message||e))});
+      if(editing)runner.updateHelpSchedule(event,editing,{day:day,startsAt:start,endsAt:end,task:task,belongings:belongings,participantId:ids[0]});
+      else runner.addHelpSchedule(event,{day:day,startsAt:start,endsAt:end,task:task,belongings:belongings,participantIds:ids});
+    };
+  }
+  if(!window.__helpScheduleBound){
+    window.__helpScheduleBound=true;
+    document.addEventListener('click',function(ev){
+      var edit=ev.target&&ev.target.closest?ev.target.closest('[data-help-edit]'):null;
+      var del=ev.target&&ev.target.closest?ev.target.closest('[data-help-delete]'):null;
+      if(edit){
+        var row=(window.__HELP_SCHEDULES||[]).filter(function(x){return x.id===edit.getAttribute('data-help-edit')})[0];if(!row)return;
+        q('#helpScheduleId').value=row.id;q('#helpDate').value=row.day;q('#helpStart').value=(row.starts_at||'').slice(0,5);q('#helpEnd').value=(row.ends_at||'').slice(0,5);q('#helpContent').value=row.task||'';q('#helpItems').value=row.belongings||'';
+        qa('#helpParticipants input').forEach(function(c){c.checked=c.value===row.participant_id});
+        q('#addHelp').textContent='お手伝いを更新';q('#msgHelp').textContent='編集中です。変更して「お手伝いを更新」を押してください。';window.scrollTo(0,0);
+      }
+      if(del){
+        var id=del.getAttribute('data-help-delete'),event=eid();if(!id||!event||!confirm('このお手伝い予定を削除しますか？'))return;
+        del.disabled=true;google.script.run.withSuccessHandler(refresh).withFailureHandler(function(e){del.disabled=false;alert('削除に失敗しました: '+(e&&e.message||e))}).deleteHelpSchedule(event,id);
+      }
+    });
+  }
+  wire();
+  var oldLoad=window.loadRegistrations;
+  if(typeof oldLoad==='function'&&!oldLoad.__helpWrapped){
+    var wrapped=function(){var result=oldLoad.apply(this,arguments);setTimeout(refresh,0);return result};
+    wrapped.__helpWrapped=true;window.loadRegistrations=wrapped;
+  }
+  setInterval(function(){try{wire()}catch(e){}},1000);
+  window.refreshHelpSchedules=refresh;
 })();
 </script>

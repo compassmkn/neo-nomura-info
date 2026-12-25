@@ -2271,7 +2271,7 @@ google.script.run.withSuccessHandler(function (config) {
   var previous='';setInterval(function(){if(window.EVENT_ID&&window.EVENT_ID!==previous){previous=window.EVENT_ID;reset();load();}},1000);
 })();
 </script>
-<style>body:not(.bath-open) [id^="bathCard"]{display:none !important}</style>
+<style>body:not(.bath-open) [id^="bathCard"]{display:none !important}#appVersionBadge{display:none !important}</style>
 <script>
 (function(){
   function sync(){var tabs=document.getElementById('tabs');document.body.classList.toggle('bath-open',!!(tabs&&tabs.offsetParent&&window.CURRENT_TAB==='bath'));}

@@ -1424,6 +1424,28 @@ function renderTopEvents(events) {
       document.getElementById('passArea').style.display = '';
       document.getElementById('passInput').focus();
     }));
+    var role = sessionStorage.getItem('nomuraApiRole') || '';
+    if (role === 'admin' || role === 'toukatsu') {
+      var delBtn = topBtn('イベント削除', false, function () {
+        if (!confirm('「' + e.name + '」を削除しますか？\n関連データはバックアップに保存され、通常画面から非表示になります。')) return;
+        delBtn.disabled = true;
+        google.script.run.withSuccessHandler(function () {
+          google.script.run.withSuccessHandler(function (fresh) {
+            try { localStorage.setItem('neoEvents', JSON.stringify(fresh)); } catch (err) {}
+            renderTopEvents(fresh);
+          }).withFailureHandler(function (err) {
+            delBtn.disabled = false;
+            alert('削除後の一覧更新に失敗しました: ' + err.message);
+          }).getEvents();
+        }).withFailureHandler(function (err) {
+          delBtn.disabled = false;
+          alert('削除に失敗しました: ' + err.message);
+        }).deleteEvent(e.id);
+      });
+      delBtn.style.background = '#b03a3a';
+      delBtn.style.color = '#fff';
+      box.appendChild(delBtn);
+    }
   });
   if (!events.length) {
     box.innerHTML = '<p class="note" style="margin:6px 0;">イベントはありません。</p>';

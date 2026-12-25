@@ -520,7 +520,7 @@ google.script = {
         if (prop === 'withFailureHandler') return function (fn) { return makeRunner(onSuccess, fn); };
         return function () {
           var args = Array.prototype.slice.call(arguments);
-          // 認証だけを新APIへ移行。その他の業務機能は移行完了まで従来GASを維持する。
+          // Login and the first event-scoped operations use Supabase.
           if (prop === 'verifyPasscode') {
             fetch(NOMURA_API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ fn: 'login', args: [args[0]] }) })
@@ -532,6 +532,21 @@ google.script = {
                   if (onSuccess) onSuccess(true);
                 } else if (onSuccess) onSuccess(false);
               })
+              .catch(function (e) { if (onFailure) onFailure(e); });
+            return;
+          }
+          var supabaseMethods = ['getEvents', 'getProgress', 'saveProgressValue', 'saveProgress', 'createEvent', 'deleteEvent'];
+          if (supabaseMethods.indexOf(String(prop)) >= 0) {
+            var token = sessionStorage.getItem('nomuraApiToken') || '';
+            var headers = { 'Content-Type': 'application/json' };
+            if (token) headers.Authorization = 'Bearer ' + token;
+            fetch(NOMURA_API_URL, { method: 'POST', headers: headers,
+              body: JSON.stringify({ fn: prop, args: args }) })
+              .then(function (r) { return r.json().then(function (data) {
+                if (!r.ok || !data.ok) throw new Error(data.error || 'Supabase API error');
+                return data.result;
+              }); })
+              .then(function (result) { if (onSuccess) onSuccess(result); })
               .catch(function (e) { if (onFailure) onFailure(e); });
             return;
           }

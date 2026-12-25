@@ -163,7 +163,7 @@ Deno.serve(async (req: Request) => {
     }
     if (fn === "getRegistrations") {
       const eventId = await resolveEventId(args[0]);
-      const rows = await db("participants?select=id,name,gender,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,schedule_additions,lodging_note,status&event_id=eq." + eventId + "&order=created_at.asc") as Array<Record<string, unknown>>;
+      const rows = await db("participants?select=id,name,gender,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,wish_go_time,wish_back_time,schedule_additions,lodging_note,status&event_id=eq." + eventId + "&order=created_at.asc") as Array<Record<string, unknown>>;
       const lodgingRows = await db("lodging_assignments?select=participant_id,stay_date,lodging_option_id,lodging_options(name)&event_id=eq." + eventId) as Array<{ participant_id: string; stay_date: string; lodging_options?: { name?: string } | null }>;
       return json({ ok: true, result: rows.map(row => {
         const dates = (row.lodging_dates as string[]) || [];

@@ -1170,19 +1170,7 @@ document.getElementById('saveEdit').onclick = function () {
     }, PASSCODE);
 };
 
-document.querySelectorAll('.exportBtn').forEach(function (btn) {
-btn.onclick = function () {
-  var msg = btn.parentElement.querySelector('.exportMsg');
-  msg.textContent = '出力中…';
-  google.script.run
-    .withSuccessHandler(function (res) {
-      msg.innerHTML = '出力しました: <a href="' + res.url + '" target="_blank">' + res.url + '</a>' +
-        '（このスプレッドシートを共有してください）';
-    })
-    .withFailureHandler(function (e) { msg.textContent = '出力に失敗しました: ' + e.message; })
-    .exportTables(PASSCODE, EVENT_ID);
-};
-});
+/* CSV export handlers are installed by the migration script at the end of this file. */
 
 
 // 確認／編集モード
@@ -1738,17 +1726,7 @@ if (false) {
     .withFailureHandler(function (e) { msg.textContent = '変更に失敗しました: ' + e.message; })
     ;
 };
-document.getElementById('changePass').onclick = function () {
-  var msg = document.getElementById('msgChangePass');
-  google.script.run
-    .withSuccessHandler(function () {
-      PASSCODE = document.getElementById('passNew').value.trim();
-      msg.textContent = 'パスワードを変更しました。';
-    })
-    .withFailureHandler(function (e) { msg.textContent = '変更に失敗しました: ' + e.message; })
-    .changePasscode(document.getElementById('passCurrent').value,
-      document.getElementById('passNew').value);
-};
+document.getElementById('changePass').onclick = function () { document.getElementById('msgChangePass').textContent = 'パスワード変更はSupabase DashboardのSecretsから行ってください。'; };
 
 // タブ切り替え
 function showTab(tab) {
@@ -2170,24 +2148,7 @@ if (saveRecruitBtn) saveRecruitBtn.onclick = function () {
 var clearRecruitBtn = document.getElementById('clearRecruitDeadline');
 if (clearRecruitBtn) clearRecruitBtn.onclick = function () { saveRecruitDeadlineUI(''); };
 var participantsPdfBtn = document.getElementById('participantsPdfBtn');
-if (participantsPdfBtn) participantsPdfBtn.onclick = function () {
-  var msg = document.getElementById('msgParticipantsPdf');
-  msg.textContent = 'PDFを作成中…';
-  google.script.run
-    .withSuccessHandler(function (res) {
-      var bin = atob(res.base64);
-      var bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-      var a = document.createElement('a');
-      a.href = url; a.download = res.filename;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      msg.textContent = 'PDFを作成しました：' + res.filename;
-    })
-    .withFailureHandler(function (e) { msg.textContent = 'PDF作成に失敗しました: ' + e.message; })
-    .getParticipantsPdf(EVENT_ID);
-};
+if (participantsPdfBtn) participantsPdfBtn.onclick = function () { window.print(); };
 
 var lodgingPdfBtn = document.getElementById('lodgingPdfBtn');
 if (lodgingPdfBtn) lodgingPdfBtn.onclick = function () {
@@ -2304,7 +2265,7 @@ document.getElementById('checkTransportBtn').onclick=function(){var box=document
 var lastEvent='',lastTeacher='';setInterval(function(){if(!window.EVENT_ID)return;var prog=(typeof PROGRESS!=='undefined')?PROGRESS:null;if(prog&&prog.teacherTransport&&prog.teacherTransport!==lastTeacher){lastTeacher=prog.teacherTransport;try{restoreTeachers(JSON.parse(lastTeacher));}catch(e){}}if(EVENT_ID!==lastEvent){lastEvent=EVENT_ID;google.script.run.withSuccessHandler(function(p){p=p||{};document.querySelectorAll('[data-progress^="traffic"]').forEach(function(cb){cb.checked=p[cb.getAttribute('data-progress')]===true;});if(p.teacherTransport){lastTeacher=p.teacherTransport;try{restoreTeachers(JSON.parse(p.teacherTransport));}catch(e){}}}).getProgress(EVENT_ID);}},1000);
 }
 /* PDF button */
-(function(){var table=document.getElementById('tableTransport');if(!table)return;var card5=table.closest('.card');var old=card5.querySelector('.exportBtn,[data-export="tableTransport"]');if(old&&old.id!=='transportPdfBtn'){var btn=old.cloneNode(true);btn.id='transportPdfBtn';btn.className='save';btn.removeAttribute('data-export');btn.removeAttribute('data-edit-only');btn.style.display='';btn.textContent='交通表をPDF化';old.replaceWith(btn);btn.onclick=function(){btn.disabled=true;google.script.run.withSuccessHandler(function(res){btn.disabled=false;var bin=atob(res.base64);var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=res.filename;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);}).withFailureHandler(function(e){btn.disabled=false;alert('エラー: '+e.message);}).getTransportPdf(EVENT_ID);};}})();
+(function(){var table=document.getElementById('tableTransport');if(!table)return;var card5=table.closest('.card');var old=card5.querySelector('.exportBtn,[data-export="tableTransport"]');if(old&&old.id!=='transportPdfBtn'){var btn=old.cloneNode(true);btn.id='transportPdfBtn';btn.className='save';btn.removeAttribute('data-export');btn.removeAttribute('data-edit-only');btn.style.display='';btn.textContent='交通表をPDF化';old.replaceWith(btn);btn.onclick=function(){window.print();};}})();
 /* progress checkboxes */
 document.querySelectorAll('[data-progress^="traffic"]').forEach(function(cb){cb.addEventListener('change',function(){if(window.EVENT_ID)google.script.run.saveProgress(EVENT_ID,cb.getAttribute('data-progress'),cb.checked,PASSCODE);});});
 /* enforce: edit cards only in edit mode + transport tab */
@@ -2327,7 +2288,7 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
 
 <script>
 /* transportPdfEnsure */
-(function(){function ensure(){var table=document.getElementById('tableTransport');if(!table||document.getElementById('transportPdfBtn'))return;var card5=table.closest('.card');var old=card5.querySelector('.exportBtn');if(old)old.remove();var btn=document.createElement('button');btn.type='button';btn.id='transportPdfBtn';btn.className='save';btn.textContent='交通表をPDF化';btn.style.marginTop='12px';card5.appendChild(btn);btn.onclick=function(){btn.disabled=true;google.script.run.withSuccessHandler(function(res){btn.disabled=false;var bin=atob(res.base64);var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=res.filename;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);}).withFailureHandler(function(e){btn.disabled=false;alert('エラー: '+e.message);}).getTransportPdf(EVENT_ID);};}ensure();setInterval(ensure,1000);})();
+(function(){function ensure(){var table=document.getElementById('tableTransport');if(!table||document.getElementById('transportPdfBtn'))return;var card5=table.closest('.card');var old=card5.querySelector('.exportBtn');if(old)old.remove();var btn=document.createElement('button');btn.type='button';btn.id='transportPdfBtn';btn.className='save';btn.textContent='交通表をPDF化';btn.style.marginTop='12px';card5.appendChild(btn);btn.onclick=function(){window.print();};}ensure();setInterval(ensure,1000);})();
 </script>
 
 <!-- trafficMatchV2: proposeTransportChanges multi-leg area matching (server) -->

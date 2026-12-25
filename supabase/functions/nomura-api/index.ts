@@ -164,7 +164,7 @@ Deno.serve(async (req: Request) => {
     if (fn === "getSchedule") {
       const participantId = String(args[0] || "");
       if (!/^[0-9a-f-]{36}$/i.test(participantId)) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
-      const rows = await db("participants?select=id,name,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,schedule_additions,lodging_note& id=eq.".replace("& ", "&") + participantId + "&limit=1") as Array<Record<string, unknown>>;
+      const rows = await db("participants?select=id,name,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,schedule_additions,lodging_note&id=eq." + participantId + "&limit=1") as Array<Record<string, unknown>>;
       if (!rows.length) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
       const person = rows[0];
       const activity = (person.activity_dates as string[]) || [];
@@ -181,19 +181,19 @@ Deno.serve(async (req: Request) => {
         for (const segment of segments) {
           const label = routes[segment]?.[direction];
           if (!label || label === "利用しない") continue;
-          const match = label.match(/(\\d{1,2}:\\d{2})発/);
+          const match = label.match(/(\d{1,2}:\d{2})発/);
           let date = base || "";
-          if (direction === "行き" && /翌\\d{1,2}:\\d{2}着/.test(label) && match && Number(match[1].slice(0, 2)) >= 20) date = shift(date, -1);
+          if (direction === "行き" && /翌\d{1,2}:\d{2}着/.test(label) && match && Number(match[1].slice(0, 2)) >= 20) date = shift(date, -1);
           add(date, match ? match[1] : "", direction + "（" + segment + "）： " + label);
         }
       }
       for (const date of lodging) add(date, "夜", "宿泊" + (person.lodging_note ? "（" + person.lodging_note + "）" : ""));
       const year = activity[0] ? activity[0].slice(0, 4) : String(new Date().getFullYear());
-      for (const line of String(person.schedule_additions || "").split("\\n")) {
-        const m = line.trim().match(/^(\\d{1,2})\\/(\\d{1,2})\\s+(?:(\\d{1,2}:\\d{2})(?:\\s*[-〜~–]\\s*(\\d{1,2}:\\d{2}))?\\s+)?(.+)$/);
+      for (const line of String(person.schedule_additions || "").split("\n")) {
+        const m = line.trim().match(/^(\d{1,2})\/(\d{1,2})\s+(?:(\d{1,2}:\d{2})(?:\s*[-〜~–]\s*(\d{1,2}:\d{2}))?\s+)?(.+)$/);
         if (m) add(year + "-" + m[1].padStart(2, "0") + "-" + m[2].padStart(2, "0"), m[3] || "", m[5] || m[4] || line.trim());
       }
-      timeline.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+      timeline.sort((x, y) => x.date.localeCompare(y.date) || x.time.localeCompare(y.time));
       return json({ ok: true, result: { name: person.name, university: person.university === "そのほか" ? person.university_other || "そのほか" : person.university, grade: person.school_year, timetable: timeline } });
     }
     if (fn === "getManagers") {

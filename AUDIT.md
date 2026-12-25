@@ -7,7 +7,7 @@
 - PR #1: Draft / open / unmerged
 - 本番サイトの切替は未実施
 - Supabase project: `mgjximezlrioufyfrkdi`
-- Edge Function `nomura-api`: ACTIVE / version 33 / `verify_jwt=false`（関数内でHMAC署名セッションを検証）
+- Edge Function `nomura-api`: ACTIVE / version 34 / `verify_jwt=false`（関数内でHMAC署名セッションを検証）
 
 ## データ・セキュリティ監査
 
@@ -44,7 +44,7 @@
 - Edge Functionの稼働状態とversion 33を再確認済み
 - 現地交通テーブルは一時テストデータでINSERT→UPDATE→DELETEをDB内で実行し、正常終了を確認（実データは残していない）
 - 風呂予定API（一覧・登録・削除）を追加し、Edge Function version 32としてデプロイ済み。DBの一時データCRUD確認済み、ブラウザ/API実行テストは未実施
-- お手伝い予定API（一覧・複数参加者登録・1件編集・1件削除）を追加し、Edge Function version 33としてデプロイ済み。DBの一時データCRUD確認済み、ブラウザ/API実行テストは未実施
+- お手伝い予定API（一覧・複数参加者登録・1件編集・1件削除）を追加し、Edge Function version 34としてデプロイ済み。DBの一時データCRUD確認済み、ブラウザ/API実行テストは未実施
 - ブラウザ/API実リクエストによるログイン・登録・更新・キャンセル・PDF生成・イベント削除のE2Eテストは未実施
 - 実データに対する削除・宿泊自動割当などの変更操作は実行していない
 

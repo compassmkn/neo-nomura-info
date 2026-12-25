@@ -28,6 +28,7 @@ The three migrations below are already recorded in the connected Supabase projec
 1. `20261224092159_initial_event_scoped_schema.sql`
 2. `20261224093834_legacy_import_compatibility.sql`
 3. `20261225160438_participant_registration_fields.sql`
+4. `20261225161738_change_request_acknowledgements.sql`
 
 For a fresh project, apply them in timestamp order with the Supabase CLI after reviewing the target project.
 
@@ -52,6 +53,6 @@ The admin-only UI confirms the event name before calling `delete_event_with_back
 
 ## Current migration boundary
 
-The Edge Function currently supports event list/configuration, registration submission and reads, individual schedules, progress/date updates, route/facility catalog updates, responsibility updates, event creation, and backed-up event deletion. Several advanced operations (transport assignment, lodging assignment, change-request approval, bath/help/local-transport editing, PDF generation, and password changes) are not yet migrated. The index page retains GAS fallback for those calls.
+The Edge Function currently supports event list/configuration, registration submission/reads/edits/cancellation, individual schedules, change requests and acknowledgements, progress/date updates, route/facility catalog updates, responsibility updates, event creation, and backed-up event deletion. Several advanced operations (transport assignment, lodging assignment, change-request approval, bath/help/local-transport editing, PDF generation, and password changes) are not yet migrated. The index page retains GAS fallback for those calls.
 
 Do not merge the pull request or switch the live site until end-to-end tests cover login roles, registration, event isolation, all critical admin workflows, and deletion recovery.

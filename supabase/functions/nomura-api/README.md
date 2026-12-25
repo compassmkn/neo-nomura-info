@@ -30,7 +30,7 @@ Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never copy the
 - `getChangeRequests`, `decideChangeRequest`, `ackChangeRequest`
 - `createEvent`, `deleteEvent`
 
-Send the returned session token as `Authorization: Bearer <token>` for authenticated operations. `getRegistrations` is restricted to a signed-in site/admin/toukatsu session. Participant registration does not collect or require an email address. Email notifications are out of scope for now. Self-service cancellation and change requests are temporarily disabled until a non-email identity-verification method is designed; administrators can still manage registrations.
+Send the returned session token as `Authorization: Bearer <token>` for authenticated operations. `getRegistrations` is restricted to a signed-in site/admin/toukatsu session. Participant registration does not collect or require an email address. Email notifications are out of scope for now. Self-service cancellation requires a signed-in site/admin/toukatsu session; the selected participant must belong to the selected event. Email is not used for cancellation. Self-service change requests remain temporarily disabled until their session-based flow is migrated.
 
 ## Frontend boundary
 

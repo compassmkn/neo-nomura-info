@@ -372,8 +372,12 @@ Deno.serve(async (req: Request) => {
         const people = await db("participants?select=id&event_id=eq." + eventId + "&status=eq.active&id=in.(" + ids.map(encodeURIComponent).join(",") + ")") as Array<{id:string}>;
         if (people.length !== ids.length) return json({ ok: false, error: "別イベントまたは無効な参加者が含まれています。" }, 400);
       }
+      const capacity = Math.max(0, Number(item.capacity) || 0);
+      if (capacity > 0 && ids.length > capacity) return json({ ok: false, error: "割当人数が定員を超えています。" }, 400);
+      const dayRows = await db("event_days?select=day&event_id=eq." + eventId + "&day=eq." + day + "&limit=1") as Array<{day:string}>;
+      if (!dayRows.length) return json({ ok: false, error: "このイベントに設定されていない日付です。" }, 400);
       const payload = { event_id: eventId, day, starts_at: item.startsAt || null, ends_at: item.endsAt || null,
-        from_location: from, to_location: to, capacity: Math.max(0, Number(item.capacity) || 0),
+        from_location: from, to_location: to, capacity,
         participant_ids: ids, note: String(item.note || "").trim() || null };
       const id = String(item.id || "");
       if (id) {

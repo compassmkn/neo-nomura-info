@@ -1,21 +1,45 @@
-# 調査メモ（2026-12-24）
+# 調査・移行メモ（2026-12-26）
 
-- GitHub default branch: main
-- GitHub Pages側のファイル: index.html, register.html, schedule.html, README.md
-- Apps Scriptサーバーコードはリポジトリ内に存在しない。
-- index.htmlはGAS_URLへPOSTするAPI呼び出しと、データ混線を抑えるクライアント側パッチを含む。
-- 登録フォームは eventId を送信している。
-- 個別スケジュール画面は登録IDを使って getSchedule(id) を呼ぶ。サーバー側で登録IDから所属イベントを特定し、そのイベントのデータだけ参照する必要がある。
+## リポジトリとデプロイ
 
-## ワークブックから確認したこと
-- 1.29-31桂川渓谷がれき撤去: event1
-- 3.12-15 3月がいなんよ: eventc0749e77
-- 登録シートのイベントIDはO列（15列目）。
-- 進捗シートにevent1 / teacherTransport と event1 / lodgingOk の重複行が存在。
-- 設定_責任者にイベントID空欄の行がある。これを特定イベントのデータと推測して削除・移動してはいけない。
-- 設定_ルートと設定_宿泊先は共通設定であり、イベント削除の対象外。
+- GitHub repository: `compassmkn/neo-nomura-info`
+- Working branch: `fix/event-isolation-and-delete`
+- PR #1 remains draft and unmerged.
+- GitHub Pages本番サイトはまだ切り替えていない。
+- Supabase project: `mgjximezlrioufyfrkdi`
+- Edge Function `nomura-api`: ACTIVE, version 16, custom HMAC session authentication.
 
-## 未完了
-- GASサーバーの全APIでeventIdを必須化し、読み書きの両方をイベント単位に限定する。
-- 既存の管理者認証に接続したイベント削除UIを追加する。
-- GASデプロイ後、テストイベントで読み書き・削除・他イベントへの非影響を確認する。
+## データ確認
+
+Connected Supabase database currently contains:
+
+- events: 5
+- event_days: 19
+- participants: 6
+- route_options: 315
+- lodging_options: 4
+- event_responsibles: 4
+- event_progress: 14
+- legacy_import_conflicts: 5
+
+Cross-event participant references were checked for transport, lodging, bath, and help assignments; all four mismatch counts were zero.
+
+Unresolved rows are retained in `legacy_import_conflicts`. Duplicate progress keys are not silently merged, and a responsibility row with a blank event ID is not assigned to an event.
+
+## Frontend/API migration completed in this branch
+
+- `index.html`: login, event list, progress reads/writes, event create/delete, event dates, admin config, registrations, managers, lodging facilities, and route candidate operations route to Supabase.
+- `register.html`: form configuration and registration submission route to Supabase.
+- `schedule.html`: individual schedule reads route to Supabase.
+- Event deletion is admin/toukatsu-only and calls the atomic backup-before-delete database function.
+- Legacy GAS remains as a fallback for advanced operations not yet migrated.
+
+## Remaining work
+
+- Migrate transport assignment and automated proposal/apply/check workflows.
+- Migrate lodging assignment and automatic allocation.
+- Migrate cancellation, registration edits, change requests, approvals, and acknowledgement workflows.
+- Migrate bath/help/local transport schedules and PDF/export operations.
+- Review privacy and login abuse controls, add rate limiting, and complete browser-level tests.
+- Test event deletion and restore from backup in a dedicated test event.
+- Do not merge PR #1 or switch the live site until all critical workflows pass.

@@ -407,23 +407,21 @@ hr { border-color: #e4ebe4 !important; }
   <div class="card" data-tab="localTransport">
     <h2>現地交通</h2>
     <div id="localTransportApp">
-      <p class="note">イベントごとの現地移動予定を登録します。参加者の割当・定員もイベント単位で管理します。</p>
+      <p class="note">イベントごとの移動予定を登録します。</p>
       <div data-edit-only="1" style="border:1px solid #ddd;border-radius:10px;padding:12px;margin:10px 0;">
-        <h3 id="localTransportFormTitle">現地交通を追加</h3>
+        <h3 id="localTransportFormTitle">移動予定を追加</h3>
         <input type="hidden" id="localTransportId">
-        <label>日付</label><input type="date" id="localTransportDay">
-        <label>開始時間</label><input type="time" id="localTransportStart">
-        <label>終了時間</label><input type="time" id="localTransportEnd">
-        <label>出発地</label><input type="text" id="localTransportFrom" placeholder="例：野村">
-        <label>到着地</label><input type="text" id="localTransportTo" placeholder="例：卯之町駅">
-        <label>定員（0は無制限）</label><input type="number" id="localTransportCapacity" min="0" value="0">
-        <label>乗車する参加者</label><div id="localTransportParticipants"></div>
-        <label>備考</label><textarea id="localTransportNote" rows="2"></textarea>
+        <label>移動日</label><input type="date" id="localTransportDay">
+        <label>移動手段</label><input type="text" id="localTransportMode" placeholder="例：自家用車、送迎車、徒歩、バス">
+        <label>出発場所</label><input type="text" id="localTransportFrom" placeholder="出発場所">
+        <label>出発時刻</label><input type="time" id="localTransportStart">
+        <label>到着場所</label><input type="text" id="localTransportTo" placeholder="到着場所">
+        <label>到着時刻</label><input type="time" id="localTransportEnd">
         <button class="save" id="localTransportSave" type="button">保存</button>
         <button type="button" id="localTransportReset">入力をクリア</button>
         <div class="msg" id="localTransportMsg"></div>
       </div>
-      <h3>登録済みの現地交通</h3><div id="localTransportList"><p class="note">読み込み待ち</p></div>
+      <h3>登録済みの移動予定</h3><div id="localTransportList"><p class="note">読み込み待ち</p></div>
     </div>
   </div>
     <div class="card" data-tab="bath">
@@ -2390,17 +2388,16 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
   var root=document.getElementById('localTransportApp'); if(!root)return;
   var schedules=[];
   function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
-  function msg(t){var e=document.getElementById('localTransportMsg');if(e)e.textContent=t||'';}
-  function reset(){['localTransportId','localTransportDay','localTransportStart','localTransportEnd','localTransportFrom','localTransportTo','localTransportNote'].forEach(function(id){document.getElementById(id).value='';});document.getElementById('localTransportCapacity').value='0';document.getElementById('localTransportFormTitle').textContent='現地交通を追加';root.querySelectorAll('[data-local-person]').forEach(function(c){c.checked=false;});msg('');}
-  function selected(){return Array.prototype.slice.call(root.querySelectorAll('[data-local-person]:checked')).map(function(c){return c.value;});}
-  function renderPeople(){var box=document.getElementById('localTransportParticipants');var regs=window.REGISTRATIONS||[];box.innerHTML=regs.filter(function(r){return !r.cancelled;}).map(function(r){return '<label style="display:inline-flex;gap:5px;margin:4px 10px 4px 0;"><input type="checkbox" data-local-person value="'+esc(r.id)+'"> '+esc(r.name)+'</label>';}).join('')||'<p class="note">参加者がいません。</p>';}
-  function render(){var box=document.getElementById('localTransportList');if(!schedules.length){box.innerHTML='<p class="note">現地交通の予定はまだありません。</p>';return;}box.innerHTML=schedules.map(function(x){var names=(x.participant_ids||[]).map(function(id){var p=(window.REGISTRATIONS||[]).filter(function(r){return r.id===id;})[0];return p?p.name:'登録者';});return '<div style="border:1px solid #ddd;border-radius:8px;padding:10px;margin:8px 0;"><b>'+esc(x.day)+' '+esc((x.starts_at||'').slice(0,5))+(x.ends_at?'〜'+esc(x.ends_at.slice(0,5)):'')+'</b><div>'+esc(x.from_location)+' → '+esc(x.to_location)+'</div><div>定員：'+(Number(x.capacity)||'無制限')+'／割当：'+names.length+'人</div><div>'+esc(names.join('、'))+'</div><div>'+esc(x.note||'')+'</div><button type="button" data-local-edit="'+esc(x.id)+'">編集</button> <button type="button" data-local-delete="'+esc(x.id)+'">削除</button></div>';}).join('');}
+  function val(id){return document.getElementById(id).value;}
+  function put(id,v){document.getElementById(id).value=v||'';}
+  function msg(t){document.getElementById('localTransportMsg').textContent=t||'';}
+  function reset(){['localTransportId','localTransportDay','localTransportMode','localTransportFrom','localTransportStart','localTransportTo','localTransportEnd'].forEach(function(id){put(id,'');});document.getElementById('localTransportFormTitle').textContent='移動予定を追加';msg('');}
+  function render(){var box=document.getElementById('localTransportList');if(!schedules.length){box.innerHTML='<p class="note">移動予定はまだありません。</p>';return;}box.innerHTML=schedules.map(function(x){return '<div style="border:1px solid #ddd;border-radius:8px;padding:10px;margin:8px 0;"><b>'+esc(x.day)+'</b><div>'+esc(x.transport_mode||'')+'</div><div>'+esc(x.from_location)+' '+esc((x.starts_at||'').slice(0,5))+' → '+esc(x.to_location)+' '+esc((x.ends_at||'').slice(0,5))+'</div><button type="button" data-local-edit="'+esc(x.id)+'">編集</button> <button type="button" data-local-delete="'+esc(x.id)+'">削除</button></div>';}).join('');}
   function load(){if(!window.EVENT_ID)return;google.script.run.withSuccessHandler(function(rows){schedules=rows||[];render();}).withFailureHandler(function(e){document.getElementById('localTransportList').textContent='読み込み失敗：'+e.message;}).getLocalTransportSchedules(EVENT_ID);}
-  document.getElementById('localTransportSave').onclick=function(){var item={id:document.getElementById('localTransportId').value||null,day:document.getElementById('localTransportDay').value,startsAt:document.getElementById('localTransportStart').value,endsAt:document.getElementById('localTransportEnd').value,fromLocation:document.getElementById('localTransportFrom').value,toLocation:document.getElementById('localTransportTo').value,capacity:document.getElementById('localTransportCapacity').value,participantIds:selected(),note:document.getElementById('localTransportNote').value};msg('保存しています…');google.script.run.withSuccessHandler(function(){msg('保存しました。');reset();load();}).withFailureHandler(function(e){msg('保存失敗：'+e.message);}).saveLocalTransportSchedule(EVENT_ID,item);};
+  document.getElementById('localTransportSave').onclick=function(){var item={id:val('localTransportId')||null,day:val('localTransportDay'),transportMode:val('localTransportMode'),fromLocation:val('localTransportFrom'),startsAt:val('localTransportStart'),toLocation:val('localTransportTo'),endsAt:val('localTransportEnd')};if(!item.day||!item.transportMode.trim()||!item.fromLocation.trim()||!item.startsAt||!item.toLocation.trim()||!item.endsAt){msg('すべての項目を入力してください。');return;}msg('保存しています…');google.script.run.withSuccessHandler(function(){msg('保存しました。');reset();load();}).withFailureHandler(function(e){msg('保存失敗：'+e.message);}).saveLocalTransportSchedule(EVENT_ID,item);};
   document.getElementById('localTransportReset').onclick=reset;
-  root.addEventListener('click',function(ev){var edit=ev.target.closest('[data-local-edit]');var del=ev.target.closest('[data-local-delete]');if(edit){var x=schedules.filter(function(y){return y.id===edit.getAttribute('data-local-edit');})[0];if(!x)return;reset();document.getElementById('localTransportId').value=x.id;document.getElementById('localTransportDay').value=x.day;document.getElementById('localTransportStart').value=(x.starts_at||'').slice(0,5);document.getElementById('localTransportEnd').value=(x.ends_at||'').slice(0,5);document.getElementById('localTransportFrom').value=x.from_location||'';document.getElementById('localTransportTo').value=x.to_location||'';document.getElementById('localTransportCapacity').value=x.capacity||0;document.getElementById('localTransportNote').value=x.note||'';(x.participant_ids||[]).forEach(function(id){var c=root.querySelector('[data-local-person="'+id+'"]');if(c)c.checked=true;});document.getElementById('localTransportFormTitle').textContent='現地交通を編集';root.scrollIntoView({behavior:'smooth',block:'start'});}if(del){var id=del.getAttribute('data-local-delete');if(!confirm('この現地交通の予定を削除しますか？'))return;google.script.run.withSuccessHandler(load).withFailureHandler(function(e){alert('削除失敗：'+e.message);}).deleteLocalTransportSchedule(EVENT_ID,id);}});
-  var previous='';setInterval(function(){if(window.EVENT_ID&&window.EVENT_ID!==previous){previous=window.EVENT_ID;renderPeople();load();}else if(window.EVENT_ID&&document.getElementById('localTransportParticipants').children.length===0){renderPeople();}},1200);
-  var orig=window.loadRegistrations;if(typeof orig==='function'){window.loadRegistrations=function(){orig();setTimeout(renderPeople,250);};}
+  root.addEventListener('click',function(ev){var edit=ev.target.closest('[data-local-edit]'),del=ev.target.closest('[data-local-delete]');if(edit){var x=schedules.filter(function(y){return y.id===edit.getAttribute('data-local-edit');})[0];if(!x)return;put('localTransportId',x.id);put('localTransportDay',x.day);put('localTransportMode',x.transport_mode);put('localTransportFrom',x.from_location);put('localTransportStart',(x.starts_at||'').slice(0,5));put('localTransportTo',x.to_location);put('localTransportEnd',(x.ends_at||'').slice(0,5));document.getElementById('localTransportFormTitle').textContent='移動予定を編集';root.scrollIntoView({behavior:'smooth',block:'start'});}if(del){var id=del.getAttribute('data-local-delete');if(!confirm('この移動予定を削除しますか？'))return;google.script.run.withSuccessHandler(load).withFailureHandler(function(e){alert('削除失敗：'+e.message);}).deleteLocalTransportSchedule(EVENT_ID,id);}});
+  var previous='';setInterval(function(){if(window.EVENT_ID&&window.EVENT_ID!==previous){previous=window.EVENT_ID;reset();load();}},1000);
 })();
 </script>
 </body></html>');

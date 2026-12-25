@@ -182,9 +182,10 @@ Deno.serve(async (req: Request) => {
 
     if (fn === "login") {
       const supplied = String(args[0] ?? "");
-      const role = supplied === Deno.env.get("TOUKATSU_PASSWORD") ? "toukatsu"
-        : supplied === Deno.env.get("ADMIN_PASSWORD") ? "admin"
-        : supplied === Deno.env.get("SITE_PASSWORD") ? "site" : "";
+      // ボタンごとに通すパスワードを固定する：野村統括以外はSITE、野村統括はTOUKATSUだけ
+      const role = String(args[1] ?? "") === "other"
+        ? (supplied === Deno.env.get("SITE_PASSWORD") ? "site" : "")
+        : (supplied === Deno.env.get("TOUKATSU_PASSWORD") ? "toukatsu" : "");
       if (!role) return json({ ok: false, error: "パスワードが違います。" }, 401);
       return json({ ok: true, result: { token: await makeSession(role, secret), role } });
     }

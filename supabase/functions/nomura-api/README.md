@@ -21,6 +21,7 @@ Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never copy the
 - `getRegistrations`, `submitRegistration`, `getSchedule`
 - `getManagers`, `saveManager`
 - `getLodgingFacilities`, `saveLodgingFacilities`, `setLodging`
+- `autoAssignLodging` (working branch implementation; deployment and browser test pending)
 - `addHelpSchedule`, `replaceHelpSchedule`
 - `saveRouteCandidates`, `saveDates`
 - `saveProgressValue`, `saveProgress`
@@ -33,5 +34,7 @@ Send the returned session token as `Authorization: Bearer <token>` for authentic
 ## Frontend boundary
 
 The index page routes the implemented event, configuration, registration-list, manager, facility, route-candidate, date, progress, create, and delete operations to Supabase. `register.html` uses Supabase for form configuration and submission. `schedule.html` uses Supabase for individual schedule reads.
+
+The automatic lodging allocator is implemented in the working branch but is not yet deployed to the active Edge Function. It assigns by stay date, checks each facility's saved availability and capacity, and avoids mixing male/female participants across the base and Tokiwa facility groups. It returns unassigned participants instead of forcing an over-capacity assignment.
 
 Other advanced legacy GAS operations still use the old GAS endpoint and are not considered migrated. The live site must not be switched to a full Supabase-only mode until these remaining operations are implemented and tested.

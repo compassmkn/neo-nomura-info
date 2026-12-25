@@ -1,44 +1,57 @@
-# Supabase setup (new application backend)
+# Supabase setup and migration status
 
-This repository keeps the application UI and deployment in GitHub. Supabase is used only for the database and server-side API runtime. The legacy GAS site remains untouched until the replacement is tested.
+GitHub hosts the static UI. Supabase provides the database and server-side API. The production GitHub Pages site is not switched to a full Supabase-only backend yet; unsupported legacy operations still fall back to GAS.
 
 ## Security model
 
-- Users enter a shared site password; administrators enter a separate administrator password.
-- Password hashes and the session-signing secret are configured as Supabase Edge Function secrets, never committed here.
-- The browser talks only to an Edge Function. The Supabase service-role key stays server-side.
-- Raw database tables have RLS enabled and no grants for `anon` or `authenticated`. The Edge Function must validate every request and apply role checks before using its server-side key.
-- Sessions should be short-lived, signed, and include a role. Admin-only actions include editing event setup, assignments, approving changes, and deleting events.
-- Participant-facing endpoints must return only the minimum fields needed for that participant. Do not expose the full participant list or contact details to an ordinary visitor.
+- Shared site, administrator, and 野村統括 passwords are stored only as Edge Function secrets.
+- The browser calls the Edge Function; the service-role key stays server-side.
+- All application tables have RLS enabled, and raw table access is revoked from `anon` and `authenticated`. The Edge Function uses its server-side service role after checking signed sessions and role permissions.
+- Public endpoints are limited to event list metadata, registration configuration/submission, public-facing participant list fields used by existing cancellation/change screens, and individual schedules by unguessable participant UUID. They do not return participant email addresses.
+- Admin/toukatsu-only operations include event creation/deletion, date and progress updates, route/facility configuration, and responsibility changes.
 
 ## Data model
 
-- `events`: event master. `legacy_event_id` retains old IDs for controlled import.
-- `event_days`: activity and overnight date choices, scoped to an event.
-- `participants`: registrations, scoped to an event.
-- `transport_assignments`: staff-managed transport, separate from participant registration.
-- `lodging_assignments`, `bath_schedules`, `help_schedules`, `local_transport_schedules`: event-scoped operations.
+- `events`, `event_days`, `participants`: event-scoped master data.
+- `transport_assignments`, `lodging_assignments`, `bath_schedules`, `help_schedules`, `local_transport_schedules`: event operations.
 - `event_responsibles`, `event_progress`, `schedule_notes`, `change_requests`: event-scoped admin workflow.
-- `route_options`, `lodging_options`: shared option catalog, not event records.
-- `event_delete_backups`: server-side snapshots for deletion recovery.
+- `route_options`, `lodging_options`: shared catalogs; not deleted with an event.
+- `event_delete_backups`: snapshots captured before event deletion.
+- `legacy_import_conflicts`: source rows held for manual review instead of guessing.
 
-The schema includes composite foreign keys so a participant from one event cannot accidentally be assigned to another event.
+Composite foreign keys prevent child records from referencing participants in another event.
 
-## Apply the migration
+## Applied migrations
 
-1. Create a Supabase project.
-2. In its SQL Editor, run `supabase/migrations/0001_initial_schema.sql`.
-3. Configure Edge Function secrets only after the API implementation is ready. Never paste secrets into GitHub files or chat.
-4. Keep the project URL and public anon key in the site's public configuration; do not expose the service-role key.
+The three migrations below are already recorded in the connected Supabase project. Do not apply them again manually.
 
-## Legacy data migration
+1. `20261224092159_initial_event_scoped_schema.sql`
+2. `20261224093834_legacy_import_compatibility.sql`
+3. `20261225160438_participant_registration_fields.sql`
 
-Do not import or merge rows automatically yet. The spreadsheet has known anomalies: duplicate progress keys for `event1`, and some responsibility rows with an empty event ID. These need an explicit review. The shared route/lodging option sheets are catalog data and should not be deleted when an event is deleted.
+For a fresh project, apply them in timestamp order with the Supabase CLI after reviewing the target project.
+
+## Legacy data status
+
+The workbook data is present in Supabase:
+
+- 5 events
+- 19 event-day candidates
+- 6 participants
+- 315 route options
+- 4 lodging options
+- 4 event responsible records
+- 14 progress records
+- 5 unresolved import conflicts
+
+Duplicate progress keys and responsibility rows with a blank event ID remain in `legacy_import_conflicts`; no value was selected or assigned by guesswork.
 
 ## Event deletion
 
-The migration provides the `delete_event_with_backup(event_id, deleted_by)` database function. It snapshots all event-scoped rows into `event_delete_backups` and deletes the event in one transaction; foreign-key cascades remove its child rows. The shared option catalogs remain. The server API must call this function only after checking the administrator session. The UI must require an explicit confirmation showing the event name and date range.
+The admin-only UI confirms the event name before calling `delete_event_with_backup`. The database function snapshots event-scoped rows into `event_delete_backups` and deletes the event atomically. Shared route/lodging catalogs are retained.
 
-## Current status
+## Current migration boundary
 
-This is the database foundation only. It does not yet replace the existing GAS API or publish a new site. Do not merge or deploy this migration as a production change until the Edge Function, migration tests, and data import validation are complete.
+The Edge Function currently supports event list/configuration, registration submission and reads, individual schedules, progress/date updates, route/facility catalog updates, responsibility updates, event creation, and backed-up event deletion. Several advanced operations (transport assignment, lodging assignment, change-request approval, bath/help/local-transport editing, PDF generation, and password changes) are not yet migrated. The index page retains GAS fallback for those calls.
+
+Do not merge the pull request or switch the live site until end-to-end tests cover login roles, registration, event isolation, all critical admin workflows, and deletion recovery.

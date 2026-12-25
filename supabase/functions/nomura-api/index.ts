@@ -183,7 +183,7 @@ Deno.serve(async (req: Request) => {
           if (!label || label === "利用しない") continue;
           const match = label.match(/(\d{1,2}:\d{2})発/);
           let date = base || "";
-          if (direction === "行き" && /翌\d{1,2}:\d{2}着/.test(label) && match && Number(match[1].slice(0, 2)) >= 20) date = shift(date, -1);
+          if (direction === "行き" && /翌\d{1,2}:\d{2}着/.test(label)) date = shift(date, -1);
           add(date, match ? match[1] : "", direction + "（" + segment + "）： " + label);
         }
       }

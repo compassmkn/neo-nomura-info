@@ -215,16 +215,16 @@ hr { border-color: #e4ebe4 !important; }
   <div id="cancelArea" class="card" style="display:none;">
     <h2>参加のキャンセル</h2>
     <label>名前</label><select id="cancelSelect"></select>
-    <label>登録時のメールアドレス（本人確認）</label><input id="cancelConfirmEmail" type="email" autocomplete="email">
+    <p class="note">メールによる本人確認は停止中です。キャンセルは管理担当者へ連絡してください。</p>
     <button class="save" id="cancelSubmit" style="background:#c62828;">キャンセルする</button>
     <div class="msg" id="msgCancel"></div>
   </div>
   <div id="changeArea" class="card" style="display:none;">
     <h2>登録情報変更</h2>
     <label>名前</label><select id="changeSelect"></select>
-    <label>登録時のメールアドレス（本人確認）</label><input id="changeConfirmEmail" type="email">
+    <p class="note">メールによる本人確認は停止中です。登録情報の変更は管理担当者へ連絡してください。</p>
     <p class="note">変更したい項目を直してリクエストしてください。管理側で承認されると反映されます。</p>
-    <label>メールアドレス</label><input id="changeEmail" type="email">
+    
     <label>性別</label>
     <select id="changeGender"><option>男性</option><option>女性</option><option>その他</option><option>回答しない</option></select>
     <label>所属大学</label>
@@ -1520,8 +1520,7 @@ function checkedDates(elId) {
 function fillChangeForm() {
   var r = currentChangeReg();
   if (!r) return;
-  document.getElementById('changeEmail').value = r.email || '';
-  document.getElementById('changeGender').value = r.gender || '男性';
+    document.getElementById('changeGender').value = r.gender || '男性';
   document.getElementById('changeUniversity').value = r.university || '大阪大学';
   document.getElementById('changeUniversityOther').value = r.universityOther || '';
   document.getElementById('changeGrade').value = r.grade || 'B1';
@@ -1532,12 +1531,13 @@ function fillChangeForm() {
   }
 }
 document.getElementById('changeSubmit').onclick = function () {
+  document.getElementById('msgChange').textContent = 'メールによる本人確認を停止しているため、オンライン変更申請は現在利用できません。管理担当者へ連絡してください。';
+  return;
   var r = currentChangeReg();
   var msg = document.getElementById('msgChange');
   if (!r) return;
   var changes = {
-    email: document.getElementById('changeEmail').value.trim(),
-    gender: document.getElementById('changeGender').value,
+        gender: document.getElementById('changeGender').value,
     university: document.getElementById('changeUniversity').value,
     universityOther: document.getElementById('changeUniversityOther').value.trim(),
     grade: document.getElementById('changeGrade').value,
@@ -1690,6 +1690,8 @@ document.getElementById('passSubmit').onclick = function () {
     .verifyPasscode(pass);
 };
 document.getElementById('cancelSubmit').onclick = function () {
+  document.getElementById('msgCancel').textContent = 'メールによる本人確認を停止しているため、オンラインキャンセルは現在利用できません。管理担当者へ連絡してください。';
+  return;
   var sel = document.getElementById('cancelSelect');
   if (!sel.value) return;
   if (!confirm('本当にキャンセルしますか？')) return;

@@ -372,7 +372,7 @@ Deno.serve(async (req: Request) => {
       await db("help_schedules?id=eq." + encodeURIComponent(id) + "&event_id=eq." + eventId, "DELETE");
       return json({ ok: true, result: true });
     }
-    if (fn === "replaceHelpSchedule" {
+    if (fn === "replaceHelpSchedule") {
       if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
       const replace = fn === "replaceHelpSchedule";
       const oldLine = replace ? String(args[0] || "").trim() : "";

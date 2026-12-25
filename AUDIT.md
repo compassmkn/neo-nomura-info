@@ -7,7 +7,7 @@
 - PR #1: Draft / open / unmerged
 - 本番サイトの切替は未実施
 - Supabase project: `mgjximezlrioufyfrkdi`
-- Edge Function `nomura-api`: ACTIVE / version 30 / `verify_jwt=false`（関数内でHMAC署名セッションを検証）
+- Edge Function `nomura-api`: ACTIVE / version 31 / `verify_jwt=false`（関数内でHMAC署名セッションを検証）
 
 ## データ・セキュリティ監査
 
@@ -41,7 +41,8 @@
 ## 実行テストの状態
 
 - DB読み取りによる整合性・権限監査は実施済み
-- Edge Functionの稼働状態とversion 30を再確認済み
+- Edge Functionの稼働状態とversion 31を再確認済み
+- 現地交通テーブルは一時テストデータでINSERT→UPDATE→DELETEをDB内で実行し、正常終了を確認（実データは残していない）
 - ブラウザ/API実リクエストによるログイン・登録・更新・キャンセル・PDF生成・イベント削除のE2Eテストは未実施
 - 実データに対する削除・宿泊自動割当などの変更操作は実行していない
 
@@ -50,8 +51,9 @@
 - 現地交通の入力項目は「移動日・移動手段・出発場所・出発時刻・到着場所・到着時刻」の6項目に簡素化。
 - 参加者割当・定員・備考は入力項目から削除。
 - `local_transport_schedules.transport_mode` を追加し、APIはイベント単位の一覧・登録・編集・削除に対応。
-- 保存時は管理ロール、イベント日付、必須項目をサーバー側で検証。
-- DB列追加は実施済み。Edge Functionのデプロイとブラウザでの実動作確認は未実施。
+- 保存時は管理ロール、イベント日付、必須6項目をサーバー側で検証。
+- Edge Function version 31としてデプロイ済み。デプロイ状態ACTIVEを確認。
+- DB内の一時データによるCRUDテストは成功。APIへのHTTPリクエストと実ブラウザでの表示・保存確認は未実施。
 
 ## 本番切替前の必須作業
 

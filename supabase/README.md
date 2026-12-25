@@ -53,6 +53,6 @@ The admin-only UI confirms the event name before calling `delete_event_with_back
 
 ## Current migration boundary
 
-The Edge Function currently supports event list/configuration, registration submission/reads/edits/cancellation, individual schedules, change requests and acknowledgements, progress/date updates, route/facility catalog updates, responsibility updates, event creation, and backed-up event deletion. Several advanced operations (transport assignment, lodging assignment, change-request approval, bath/help/local-transport editing, PDF generation, and password changes) are not yet migrated. The index page retains GAS fallback for those calls.
+The Edge Function currently supports event list/configuration, registration submission/reads/edits/cancellation, individual schedules and schedule additions, manual lodging assignments, change requests and acknowledgements, progress/date updates, route/facility catalog updates, responsibility updates, event creation, and backed-up event deletion. Several advanced operations (transport assignment, lodging assignment, change-request approval, bath/help/local-transport editing, PDF generation, and password changes) are not yet migrated. The index page retains GAS fallback for those calls.
 
 Do not merge the pull request or switch the live site until end-to-end tests cover login roles, registration, event isolation, all critical admin workflows, and deletion recovery.

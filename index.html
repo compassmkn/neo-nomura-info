@@ -2278,6 +2278,35 @@ google.script.run.withSuccessHandler(function (config) {
   setInterval(sync,300);document.addEventListener('click',function(){setTimeout(sync,0);});sync();
 })();
 </script>
+<script>
+/* show new registrations and cancellations without reopening the event */
+(function(){
+  var INTERVAL=15000, seen={}, busy=false;
+  function ids(list){return list.map(function(r){return r.id+':'+!!r.cancelled}).sort().join(',')}
+  function typing(){
+    var a=document.activeElement;
+    if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))return true;
+    if(window.CURRENT_TAB==='edit'||window.CURRENT_TAB==='schedule')return true;
+    return !!document.querySelector('#bathParticipants input:checked,#helpParticipants input:checked');
+  }
+  function check(){
+    var tabs=document.getElementById('tabs');
+    if(busy||document.hidden||!tabs||!tabs.offsetParent||typeof EVENT_ID==='undefined'||!EVENT_ID||!sessionStorage.getItem('nomuraApiToken'))return;
+    var id=EVENT_ID; busy=true;
+    google.script.run.withSuccessHandler(function(list){
+      busy=false; if(id!==EVENT_ID)return;
+      var now=JSON.stringify(list);
+      var shown=ids((typeof REGISTRATIONS!=='undefined'?REGISTRATIONS:[]).concat(typeof CANCELLED!=='undefined'?CANCELLED:[]));
+      var changed=seen[id]===undefined?ids(list)!==shown:seen[id]!==now;
+      if(changed&&typing())return;
+      seen[id]=now; if(changed)loadRegistrations();
+    }).withFailureHandler(function(){busy=false}).getRegistrations(id);
+  }
+  setInterval(check,INTERVAL);
+  document.addEventListener('visibilitychange',check);
+  document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('[data-tab-btn]'))setTimeout(check,100)});
+})();
+</script>
 </body>
 </html>
 

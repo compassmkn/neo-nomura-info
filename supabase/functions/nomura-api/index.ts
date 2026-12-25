@@ -157,7 +157,7 @@ Deno.serve(async (req: Request) => {
         try { routes = typeof row.transport_note === "string" ? row.transport_note : JSON.stringify(row.transport_note || {}); } catch { routes = "{}"; }
         return { id: row.id, name: row.name, gender: row.gender, university: row.university === "そのほか" ? row.university_other || "そのほか" : row.university, grade: row.school_year,
           activityDates: (row.activity_dates as string[] || []).join(", "), lodgingNights: dates.join(", "), routes, freeRoute: row.free_route || "",
-          additions: row.schedule_additions || "", lodging: assigned.length ? assigned.map(x => x.lodging_options?.name || "").filter(Boolean).join("、") : row.lodging_note || "",
+          additions: row.schedule_additions || "", lodging: assigned.length ? [...new Set(assigned.map(x => x.lodging_options?.name || "").filter(Boolean))].join("、") : row.lodging_note || "",
           timetable: [], cancelled: row.status === "cancelled" };
       }) });
     }

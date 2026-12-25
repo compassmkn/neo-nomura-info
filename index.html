@@ -2495,7 +2495,10 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
     var tb=q('#tableHelp');if(!tb)return;
     var can=editable();
     var html='<table><thead><tr><th>日付</th><th>時間</th><th>参加者</th><th>内容</th><th>持ち物</th>'+(can?'<th></th>':'')+'</tr></thead><tbody>';
-    html+=(rows||[]).map(function(r){return '<tr><td>'+esc(r.day)+'</td><td>'+esc((r.starts_at||'').slice(0,5))+'-'+esc((r.ends_at||'').slice(0,5))+'</td><td>'+esc(r.participant_name||'')+'</td><td>'+esc(r.task||'')+'</td><td>'+esc(r.belongings||'')+'</td>'+(can?'<td><button type="button" data-help-edit="'+esc(r.id)+'">編集</button> <button type="button" data-help-delete="'+esc(r.id)+'">削除</button></td>':'')+'</tr>'}).join('');
+    var groups=[],byKey={};
+    (rows||[]).forEach(function(r){var k=JSON.stringify([r.day,r.starts_at,r.ends_at,r.task,r.belongings||'']);if(!byKey[k]){byKey[k]={first:r,rows:[]};groups.push(byKey[k])}byKey[k].rows.push(r)});
+    window.__HELP_ACTIVITIES=groups;
+    html+=groups.map(function(g,i){var r=g.first;return '<tr><td>'+esc(r.day)+'</td><td>'+esc((r.starts_at||'').slice(0,5))+'-'+esc((r.ends_at||'').slice(0,5))+'</td><td>'+esc(g.rows.map(function(x){return x.participant_name||''}).join('、'))+'（'+g.rows.length+'人）</td><td>'+esc(r.task||'')+'</td><td>'+esc(r.belongings||'')+'</td>'+(can?'<td><button type="button" data-help-edit="'+i+'">編集</button> <button type="button" data-help-delete="'+i+'">削除</button></td>':'')+'</tr>'}).join('');
     html+='</tbody></table>'+(rows&&rows.length?'':'<p class="note">お手伝いの登録はまだありません</p>');
     tb.innerHTML=html;
   }
@@ -2503,6 +2506,7 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
     var event=eid();if(!event||!sessionStorage.getItem('nomuraApiToken'))return;
     google.script.run.withSuccessHandler(function(rows){render(rows||[])}).withFailureHandler(function(e){var tb=q('#tableHelp');if(tb)tb.innerHTML='<p class="note">お手伝い予定の読み込みに失敗しました: '+esc(e&&e.message||e)+'</p>'}).getHelpSchedules(event);
   }
+  function call(name){var args=Array.prototype.slice.call(arguments,1);return new Promise(function(ok,ng){var r=google.script.run.withSuccessHandler(ok).withFailureHandler(ng);r[name].apply(r,args)})}
   function wire(){
     var btn=q('#addHelp');if(!btn||btn.dataset.supabaseHelp==='1')return;
     btn.dataset.supabaseHelp='1';
@@ -2516,11 +2520,21 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
       function show(t){if(msg)msg.textContent=t}
       if(!event||!token){show('ログインしてから登録してください');return}
       if(!day||!start||!end||!task){show('日付・開始／終了時間・内容を入力してください');return}
-      if(!ids.length|| (editing&&ids.length!==1)){show('参加者を1人以上選択してください（編集時は1人）');return}
+      if(!ids.length){show('参加者を1人以上選択してください');return}
       btn.disabled=true;show('保存中…');
       var runner=google.script.run.withSuccessHandler(function(){btn.disabled=false;show('保存しました');reset();refresh()}).withFailureHandler(function(e){btn.disabled=false;show('保存に失敗しました: '+(e&&e.message||e))});
-      if(editing)runner.updateHelpSchedule(event,editing,{day:day,startsAt:start,endsAt:end,task:task,belongings:belongings,participantId:ids[0]});
-      else runner.addHelpSchedule(event,{day:day,startsAt:start,endsAt:end,task:task,belongings:belongings,participantIds:ids});
+      if(!editing){runner.addHelpSchedule(event,{day:day,startsAt:start,endsAt:end,task:task,belongings:belongings,participantIds:ids});return}
+      // Editing an activity: update the people who stay, add the new ones, then remove the ones unchecked.
+      var rowIds=editing.split(',');
+      var old=(window.__HELP_SCHEDULES||[]).filter(function(x){return rowIds.indexOf(x.id)>=0});
+      var item={day:day,startsAt:start,endsAt:end,task:task,belongings:belongings};
+      var keep=old.filter(function(x){return ids.indexOf(x.participant_id)>=0});
+      var drop=old.filter(function(x){return ids.indexOf(x.participant_id)<0});
+      var added=ids.filter(function(id){return !old.some(function(x){return x.participant_id===id})});
+      var steps=keep.map(function(x){return function(){return call('updateHelpSchedule',event,x.id,Object.assign({participantId:x.participant_id},item))}});
+      if(added.length)steps.push(function(){return call('addHelpSchedule',event,Object.assign({participantIds:added},item))});
+      steps=steps.concat(drop.map(function(x){return function(){return call('deleteHelpSchedule',event,x.id)}}));
+      steps.reduce(function(p,f){return p.then(f)},Promise.resolve()).then(function(){btn.disabled=false;show('保存しました');reset();refresh()},function(e){btn.disabled=false;show('保存に失敗しました: '+(e&&e.message||e));reset();refresh()});
     };
   }
   if(!window.__helpScheduleBound){
@@ -2529,14 +2543,16 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
       var edit=ev.target&&ev.target.closest?ev.target.closest('[data-help-edit]'):null;
       var del=ev.target&&ev.target.closest?ev.target.closest('[data-help-delete]'):null;
       if(edit){
-        var row=(window.__HELP_SCHEDULES||[]).filter(function(x){return x.id===edit.getAttribute('data-help-edit')})[0];if(!row)return;
-        q('#helpScheduleId').value=row.id;q('#helpDate').value=row.day;q('#helpStart').value=(row.starts_at||'').slice(0,5);q('#helpEnd').value=(row.ends_at||'').slice(0,5);q('#helpContent').value=row.task||'';q('#helpItems').value=row.belongings||'';
-        qa('#helpParticipants input').forEach(function(c){c.checked=c.value===row.participant_id});
+        var group=(window.__HELP_ACTIVITIES||[])[+edit.getAttribute('data-help-edit')];if(!group)return;
+        var row=group.first,members=group.rows.map(function(x){return x.participant_id});
+        q('#helpScheduleId').value=group.rows.map(function(x){return x.id}).join(',');q('#helpDate').value=row.day;q('#helpStart').value=(row.starts_at||'').slice(0,5);q('#helpEnd').value=(row.ends_at||'').slice(0,5);q('#helpContent').value=row.task||'';q('#helpItems').value=row.belongings||'';
+        qa('#helpParticipants input').forEach(function(c){c.checked=members.indexOf(c.value)>=0});
         q('#addHelp').textContent='お手伝いを更新';q('#msgHelp').textContent='編集中です。変更して「お手伝いを更新」を押してください。';window.scrollTo(0,0);
       }
       if(del){
-        var id=del.getAttribute('data-help-delete'),event=eid();if(!id||!event||!confirm('このお手伝い予定を削除しますか？'))return;
-        del.disabled=true;google.script.run.withSuccessHandler(refresh).withFailureHandler(function(e){del.disabled=false;alert('削除に失敗しました: '+(e&&e.message||e))}).deleteHelpSchedule(event,id);
+        var target=(window.__HELP_ACTIVITIES||[])[+del.getAttribute('data-help-delete')],event=eid();if(!target||!event||!confirm('このお手伝い予定（'+target.rows.length+'人分）を削除しますか？'))return;
+        del.disabled=true;
+        target.rows.reduce(function(p,x){return p.then(function(){return call('deleteHelpSchedule',event,x.id)})},Promise.resolve()).then(function(){reset();refresh()},function(e){alert('削除に失敗しました: '+(e&&e.message||e));refresh()});
       }
     });
   }

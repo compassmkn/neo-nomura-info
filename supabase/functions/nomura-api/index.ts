@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
       const result: Record<string, unknown> = {};
       const publicKeys = new Set(["activityDatesStateV1", "activityDatesSavedV1", "recruitDeadline"]);
       for (const row of rows) {
-        if (session || publicKeys.has(row.progress_key)) result[row.progress_key] = row.value;
+        if ((session && ["admin", "toukatsu"].includes(session.role)) || publicKeys.has(row.progress_key)) result[row.progress_key] = row.value;
       }
       return json({ ok: true, result });
     }

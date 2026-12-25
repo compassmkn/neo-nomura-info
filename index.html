@@ -547,6 +547,7 @@ google.script = {
                 if (res.ok && res.data.result && res.data.result.token) {
                   sessionStorage.setItem('nomuraApiToken', res.data.result.token);
                   sessionStorage.setItem('nomuraApiRole', res.data.result.role);
+                  if (document.getElementById('topEventList') && window.renderTopEvents) google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
                   if (onSuccess) onSuccess(true);
                 } else if (onSuccess) onSuccess(false);
               })
@@ -1372,6 +1373,32 @@ function topBtn(label, ended, onclick) {
   else btn.onclick = onclick;
   return btn;
 }
+// 管理者・統括だけに表示するイベント削除ボタン
+function addDeleteButton(box, e) {
+  var role = sessionStorage.getItem('nomuraApiRole') || '';
+  if (role === 'admin' || role === 'toukatsu') {
+    var delBtn = topBtn('イベント削除', false, function () {
+      var dateRange = e.startsOn ? '（' + e.startsOn + '〜' + (e.endsOn || e.startsOn) + '）' : '';
+      if (!confirm('「' + e.name + '」' + dateRange + 'を削除しますか？\n関連データはバックアップに保存され、通常画面から非表示になります。')) return;
+      delBtn.disabled = true;
+      google.script.run.withSuccessHandler(function () {
+        google.script.run.withSuccessHandler(function (fresh) {
+          try { localStorage.setItem('neoEvents', JSON.stringify(fresh)); } catch (err) {}
+          renderTopEvents(fresh);
+        }).withFailureHandler(function (err) {
+          delBtn.disabled = false;
+          alert('削除後の一覧更新に失敗しました: ' + err.message);
+        }).getEvents();
+      }).withFailureHandler(function (err) {
+        delBtn.disabled = false;
+        alert('削除に失敗しました: ' + err.message);
+      }).deleteEvent(e.id);
+    });
+    delBtn.style.background = '#b03a3a';
+    delBtn.style.color = '#fff';
+    box.appendChild(delBtn);
+  }
+}
 function renderTopEvents(events) {
   var box = document.getElementById('topEventList');
   if (!box) return;
@@ -1435,29 +1462,7 @@ function renderTopEvents(events) {
       document.getElementById('passArea').style.display = '';
       document.getElementById('passInput').focus();
     }));
-    var role = sessionStorage.getItem('nomuraApiRole') || '';
-    if (role === 'admin' || role === 'toukatsu') {
-      var delBtn = topBtn('イベント削除', false, function () {
-        var dateRange = e.startsOn ? '（' + e.startsOn + '〜' + (e.endsOn || e.startsOn) + '）' : '';
-        if (!confirm('「' + e.name + '」' + dateRange + 'を削除しますか？\n関連データはバックアップに保存され、通常画面から非表示になります。')) return;
-        delBtn.disabled = true;
-        google.script.run.withSuccessHandler(function () {
-          google.script.run.withSuccessHandler(function (fresh) {
-            try { localStorage.setItem('neoEvents', JSON.stringify(fresh)); } catch (err) {}
-            renderTopEvents(fresh);
-          }).withFailureHandler(function (err) {
-            delBtn.disabled = false;
-            alert('削除後の一覧更新に失敗しました: ' + err.message);
-          }).getEvents();
-        }).withFailureHandler(function (err) {
-          delBtn.disabled = false;
-          alert('削除に失敗しました: ' + err.message);
-        }).deleteEvent(e.id);
-      });
-      delBtn.style.background = '#b03a3a';
-      delBtn.style.color = '#fff';
-      box.appendChild(delBtn);
-    }
+    addDeleteButton(box, e);
   });
   if (!events.length) {
     box.innerHTML = '<p class="note" style="margin:6px 0;">イベントはありません。</p>';
@@ -2348,15 +2353,13 @@ setInterval(enforceTraffic,300);enforceTraffic();
 /* top with status (GitHub form) */
 function fmtMD2(s){var m=String(s||'').match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);return m?Number(m[2])+'/'+Number(m[3]):'';}
 function fmtDeadline2(s){var m=String(s||'').match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);if(!m)return String(s||'');var r=Number(m[1])+'/'+Number(m[2])+'/'+Number(m[3]);if(m[4]!=null)r+=' '+Number(m[4])+':'+m[5];return r;}
-window.renderTopEvents=function(events){var box=document.getElementById('topEventList');if(!box)return;box.innerHTML='';var today=new Date();today.setHours(0,0,0,0);(events||[]).forEach(function(ev){var sec=document.createElement('div');sec.className='card';var h=document.createElement('h2');h.textContent=ev.name;sec.appendChild(h);var first=ev.firstActivityDate?new Date(String(ev.firstActivityDate).replace(/\//g,'-')+'T00:00:00'):null;var cancelDeadline=first?new Date(first.getTime()-86400000):null;var cancelEnded=cancelDeadline&&today>cancelDeadline;var recruitEnded=false;if(ev.recruitDeadline){var rd=new Date(String(ev.recruitDeadline).replace(' ','T'));if(!isNaN(rd))recruitEnded=new Date()>rd;}var regLabel=recruitEnded?'参加登録（募集期間終了済み）':(ev.recruitDeadline?'参加登録（募集中（期限：'+fmtDeadline2(ev.recruitDeadline)+'））':'参加登録（募集中）');var cancelLabel=cancelEnded?'キャンセル（キャンセル期間終了済み）':(cancelDeadline?'キャンセル（キャンセル受付中（期限：'+(cancelDeadline.getMonth()+1)+'/'+cancelDeadline.getDate()+'））':'キャンセル');var changeLabel=cancelEnded?'情報変更（キャンセル期間終了済み）':(cancelDeadline?'情報変更（キャンセル受付中（期限：'+(cancelDeadline.getMonth()+1)+'/'+cancelDeadline.getDate()+'））':'情報変更');[[regLabel,'register'],[cancelLabel,'cancel'],[changeLabel,'change'],['情報確認','view'],['管理','admin']].forEach(function(pair){var b=document.createElement('button');b.type='button';b.className='big';b.textContent=pair[0];b.onclick=function(){window.PENDING_EVENT={id:ev.id,mode:pair[1]};window.REGISTER_MODE=pair[1]==='register';window.CANCEL_MODE=pair[1]==='cancel';window.CHANGE_MODE=pair[1]==='change';window.CHANGE_EVENT_ID=ev.id;if(typeof selectEvent==='function')selectEvent(ev.id);if(pair[1]==='admin'){var me=document.getElementById('modeEdit');if(me)me.click();}if(pair[1]==='view'){var mv=document.getElementById('modeView');if(mv)mv.click();}};sec.appendChild(b);});box.appendChild(sec);});};
-if(document.getElementById('topEventList')){google.script.run.withSuccessHandler(window.renderTopEvents).withFailureHandler(function(){if(typeof EVENTS!=='undefined'&&EVENTS.length)window.renderTopEvents(EVENTS);}).getEvents();}
 })();
 </script>
 <!-- traffic1 traffic2 traffic3 traffic4 traffic5 traffic6 teacherTransport proposeTransportChanges applyTransportChanges checkTransport getTransportPdf -->
 
 <script>
 /* topStatusCorrect */
-window.renderTopEvents=function(events){var box=document.getElementById('topEventList');if(!box)return;box.innerHTML='';events=events||[];var lastEndedReg=-1,lastEndedCancel=-1;events.forEach(function(e,i){if(registerEnded(e))lastEndedReg=i;if(cancelEnded(e))lastEndedCancel=i;});events.forEach(function(e,i){var h=document.createElement('h2');h.style.cssText='margin:18px 0 8px;padding-top:14px;border-top:2px solid #dcedc8;';if(i===0){h.style.marginTop='0';h.style.paddingTop='0';h.style.borderTop='none';}h.textContent=e.name;box.appendChild(h);if(!registerEnded(e)||i===lastEndedReg){var regStatus;if(registerEnded(e))regStatus='募集期間終了済み';else if(e.recruitDeadline){var rd=new Date(e.recruitDeadline+':00+09:00');regStatus='募集中（期限：'+rd.getFullYear()+'/'+(rd.getMonth()+1)+'/'+rd.getDate()+' '+('0'+rd.getHours()).slice(-2)+':'+('0'+rd.getMinutes()).slice(-2)+'）';}else regStatus='募集中';box.appendChild(topBtn('参加登録（'+regStatus+'）',registerEnded(e),function(){var onGas=location.hostname.indexOf('google')>=0;location.href=(onGas?'':'register.html')+'?event='+encodeURIComponent(e.id);}));}var deadlineLabel='';if(e.firstActivityDate){var d=new Date(e.firstActivityDate+'T00:00:00+09:00');d.setDate(d.getDate()-1);deadlineLabel='（期限：'+(d.getMonth()+1)+'/'+d.getDate()+'）';}if(!cancelEnded(e)||i===lastEndedCancel){box.appendChild(topBtn('キャンセル（'+(cancelEnded(e)?'キャンセル期間終了済み':'キャンセル受付中'+deadlineLabel)+'）',cancelEnded(e),function(){CANCEL_MODE=true;EDIT_MODE=false;document.getElementById('modeSelect').style.display='none';var hh=document.querySelector('#cancelArea h2');if(hh)hh.textContent=e.name+'のキャンセル';selectEvent(e.id,e.name);}));box.appendChild(topBtn('情報変更（'+(cancelEnded(e)?'変更期間終了済み':'受付中'+deadlineLabel)+'）',cancelEnded(e),function(){openChangeForm(e);}));}box.appendChild(topBtn('情報確認',false,function(){EDIT_MODE=false;CANCEL_MODE=false;BASIC_MODE=false;document.getElementById('modeSelect').style.display='none';selectEvent(e.id,e.name);}));box.appendChild(topBtn('管理',false,function(){PENDING_EVENT=e;BASIC_MODE=false;document.getElementById('passArea').style.display='';document.getElementById('passInput').focus();}));});if(!events.length)box.innerHTML='<p class="note" style="margin:6px 0;">イベントはありません。</p>';};
+window.renderTopEvents=function(events){var box=document.getElementById('topEventList');if(!box)return;box.innerHTML='';events=events||[];var lastEndedReg=-1,lastEndedCancel=-1;events.forEach(function(e,i){if(registerEnded(e))lastEndedReg=i;if(cancelEnded(e))lastEndedCancel=i;});events.forEach(function(e,i){var h=document.createElement('h2');h.style.cssText='margin:18px 0 8px;padding-top:14px;border-top:2px solid #dcedc8;';if(i===0){h.style.marginTop='0';h.style.paddingTop='0';h.style.borderTop='none';}h.textContent=e.name;box.appendChild(h);if(!registerEnded(e)||i===lastEndedReg){var regStatus;if(registerEnded(e))regStatus='募集期間終了済み';else if(e.recruitDeadline){var rd=new Date(e.recruitDeadline+':00+09:00');regStatus='募集中（期限：'+rd.getFullYear()+'/'+(rd.getMonth()+1)+'/'+rd.getDate()+' '+('0'+rd.getHours()).slice(-2)+':'+('0'+rd.getMinutes()).slice(-2)+'）';}else regStatus='募集中';box.appendChild(topBtn('参加登録（'+regStatus+'）',registerEnded(e),function(){var onGas=location.hostname.indexOf('google')>=0;location.href=(onGas?'':'register.html')+'?event='+encodeURIComponent(e.id);}));}var deadlineLabel='';if(e.firstActivityDate){var d=new Date(e.firstActivityDate+'T00:00:00+09:00');d.setDate(d.getDate()-1);deadlineLabel='（期限：'+(d.getMonth()+1)+'/'+d.getDate()+'）';}if(!cancelEnded(e)||i===lastEndedCancel){box.appendChild(topBtn('キャンセル（'+(cancelEnded(e)?'キャンセル期間終了済み':'キャンセル受付中'+deadlineLabel)+'）',cancelEnded(e),function(){CANCEL_MODE=true;EDIT_MODE=false;document.getElementById('modeSelect').style.display='none';var hh=document.querySelector('#cancelArea h2');if(hh)hh.textContent=e.name+'のキャンセル';selectEvent(e.id,e.name);}));box.appendChild(topBtn('情報変更（'+(cancelEnded(e)?'変更期間終了済み':'受付中'+deadlineLabel)+'）',cancelEnded(e),function(){openChangeForm(e);}));}box.appendChild(topBtn('情報確認',false,function(){EDIT_MODE=false;CANCEL_MODE=false;BASIC_MODE=false;document.getElementById('modeSelect').style.display='none';selectEvent(e.id,e.name);}));box.appendChild(topBtn('管理',false,function(){PENDING_EVENT=e;BASIC_MODE=false;document.getElementById('passArea').style.display='';document.getElementById('passInput').focus();}));addDeleteButton(box,e);});if(!events.length)box.innerHTML='<p class="note" style="margin:6px 0;">イベントはありません。</p>';};
 google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
 </script>
 

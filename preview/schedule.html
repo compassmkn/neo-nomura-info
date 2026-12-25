@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<script>/* preview only: keep browser storage apart from the live site, and never reach the old GAS backend */
+(function(){var P=Storage.prototype;['getItem','setItem','removeItem'].forEach(function(n){var f=P[n];P[n]=function(k){var a=[].slice.call(arguments);a[0]='preview:'+k;return f.apply(this,a)}});
+var real=window.fetch.bind(window);window.fetch=function(u,o){var s=String(u&&u.url||u);if(/script\.google(usercontent)?\.com/.test(s))return Promise.resolve(new Response(JSON.stringify({ok:false,error:'確認用ページでは使えない機能です（未移行）'}),{headers:{'Content-Type':'application/json'}}));return real(u,o)};
+document.addEventListener('DOMContentLoaded',function(){var b=document.createElement('div');b.textContent='確認用ページ（本番ではありません）';b.style.cssText='position:sticky;top:0;z-index:99999;background:#b3261e;color:#fff;text-align:center;font-weight:bold;padding:6px';document.body.prepend(b)})})();
+</script>
+
+<style>
+  body { font-family: sans-serif; margin: 0; background: #f5f7f4; color: #222; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee; }
+  td.date, td.time { white-space: nowrap; }
+  .note { font-size: 13px; color: #666; }
+  .err { background: #fbe3e3; padding: 12px; border-radius: 8px; }
+
+/* UI polish 2026-12: visual-only overrides; no content or behavior changes */
+body {
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+  background:#f3f6f3; color:#263229; line-height:1.65; -webkit-font-smoothing:antialiased;
+}
+.wrap { max-width:760px !important; padding:22px !important; }
+h1 {
+  margin:8px 0 18px; padding:18px 20px; border-radius:15px;
+  color:#fff; background:linear-gradient(125deg,#285536,#56865b);
+  box-shadow:0 7px 20px rgba(40,85,54,.15); font-size:22px;
+}
+.card {
+  border:1px solid #dfe7df; border-radius:14px !important;
+  padding:19px !important; box-shadow:0 5px 18px rgba(31,54,36,.06) !important;
+  overflow-x:auto;
+}
+table { min-width:100%; border-collapse:separate !important; border-spacing:0; }
+th { background:#edf3ed; color:#344d39; font-weight:700; }
+th,td { padding:11px 12px !important; border-bottom:1px solid #e6ece6 !important; }
+tr:last-child td { border-bottom:0 !important; }
+.note { color:#66736a !important; line-height:1.6; }
+.err { border:1px solid #efc6c2; color:#8a3029; }
+@media(max-width:600px) {
+  .wrap { padding:12px !important; }
+  h1 { margin:4px 0 14px; padding:16px; font-size:20px; }
+  .card { padding:13px !important; border-radius:12px !important; }
+  th,td { padding:9px 8px !important; font-size:13px; }
+}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">マイスケジュール</h1>
+  <div class="card" id="content">読み込み中…</div>
+  <p class="note">※交通の日付は、行き＝活動初日（大阪発の夜行バスは前日発）、帰り＝活動最終日として表示しています。予定が追加・変更された場合も、このページで最新の内容が確認できます。</p>
+</div>
+<script>
+var GAS_URL = 'https://script.google.com/blocked-in-preview';
+var NOMURA_API_URL = 'https://mgjximezlrioufyfrkdi.supabase.co/functions/v1/nomura-api';
+window.google = window.google || {};
+google.script = {
+  url: { getLocation: function (cb) {
+    var params = {};
+    new URLSearchParams(location.search).forEach(function (v, k) { params[k] = v; });
+    cb({ parameter: params });
+  } },
+  run: (function () {
+    function makeRunner(onSuccess, onFailure) {
+      return new Proxy({}, { get: function (target, prop) {
+        if (prop === 'withSuccessHandler') return function (fn) { return makeRunner(fn, onFailure); };
+        if (prop === 'withFailureHandler') return function (fn) { return makeRunner(onSuccess, fn); };
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          if (prop === 'getSchedule') {
+            fetch(NOMURA_API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ fn: prop, args: args }) })
+              .then(function (r) { return r.json().then(function (data) {
+                if (!r.ok || !data.ok) throw new Error(data.error || 'Supabase API error');
+                return data.result;
+              }); })
+              .then(function (result) { if (onSuccess) onSuccess(result); })
+              .catch(function (e) { if (onFailure) onFailure(e); });
+            return;
+          }
+          fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ fn: prop, args: args }) })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              if (data.ok) { if (onSuccess) onSuccess(data.result); }
+              else if (onFailure) onFailure(new Error(data.error));
+            })
+            .catch(function (e) { if (onFailure) onFailure(e); });
+        };
+      } });
+    }
+    return makeRunner(null, null);
+  })()
+};
+</script>
+<script>
+// Apps Scriptのiframe内ではURLパラメータを google.script.url から取得する
+google.script.url.getLocation(function (loc) {
+  var id = (loc.parameter && loc.parameter.id) || '';
+  google.script.run
+  .withSuccessHandler(function (data) {
+    document.getElementById('title').textContent =
+      data.name + ' さんのスケジュール（' + data.university + '・' + data.grade + '）';
+    var w = '日月火水木金土';
+    var rows = (data.timetable || []).map(function (e) {
+      var md = '';
+      if (e.date) {
+        var p = e.date.split('-');
+        var d = new Date(+p[0], +p[1] - 1, +p[2]);
+        md = (+p[1]) + '/' + (+p[2]) + '（' + w[d.getDay()] + '）';
+      }
+      return '<tr><td class="date">' + md + '</td><td class="time">' + (e.time || '') +
+        '</td><td>' + e.content + '</td></tr>';
+    }).join('');
+    document.getElementById('content').innerHTML =
+      '<table><tr><th>日付</th><th>時刻</th><th>内容</th></tr>' + rows + '</table>';
+  })
+  .withFailureHandler(function (e) {
+    document.getElementById('content').innerHTML =
+      '<div class="err">' + e.message + '</div>';
+  })
+  .getSchedule(id);
+});
+</script>
+</body>
+</html>

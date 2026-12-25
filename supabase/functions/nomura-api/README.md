@@ -21,21 +21,21 @@ Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never copy the
 - `getRegistrations`, `submitRegistration`, `getSchedule`
 - `getManagers`, `saveManager`
 - `getLodgingFacilities`, `saveLodgingFacilities`, `setLodging`
-- `autoAssignLodging` (deployed; browser test pending)
+- `autoAssignLodging` (deployed in active Edge Function version 28; browser test pending)
 - `proposeTransportChanges`, `applyTransportChanges`, `checkTransport` (ported from the final Code.gs implementations and deployed; browser test pending)
 - `addHelpSchedule`, `replaceHelpSchedule`
 - `saveRouteCandidates`, `saveDates`
 - `saveProgressValue`, `saveProgress`
-- `cancelRegistration`, `deleteRegistration`, `updateRegistration`, `saveScheduleAdditions`
-- `submitChangeRequest`, `getChangeRequests`, `decideChangeRequest`, `ackChangeRequest`
+- `deleteRegistration`, `updateRegistration`, `saveScheduleAdditions`
+- `getChangeRequests`, `decideChangeRequest`, `ackChangeRequest`
 - `createEvent`, `deleteEvent`
 
-Send the returned session token as `Authorization: Bearer <token>` for authenticated operations. Public reads are restricted to the fields needed by the existing public pages; cancellation additionally verifies the email address on the registration. Write operations check the session role.
+Send the returned session token as `Authorization: Bearer <token>` for authenticated operations. `getRegistrations` is restricted to a signed-in site/admin/toukatsu session. Participant registration does not collect or require an email address. Email notifications are out of scope for now. Self-service cancellation and change requests are temporarily disabled until a non-email identity-verification method is designed; administrators can still manage registrations.
 
 ## Frontend boundary
 
 The index page routes the implemented event, configuration, registration-list, manager, facility, route-candidate, date, progress, create, delete, lodging auto-assignment, and transport proposal/application/check operations to Supabase. `register.html` uses Supabase for form configuration and submission. `schedule.html` uses Supabase for individual schedule reads.
 
-The automatic lodging allocator is implemented in the working branch but is not yet deployed to the active Edge Function. It assigns by stay date, checks each facility's saved availability and capacity, and avoids mixing male/female participants across the base and Tokiwa facility groups. It returns unassigned participants instead of forcing an over-capacity assignment.
+The automatic lodging allocator is deployed in active Edge Function version 28. It assigns by stay date, checks each facility's saved availability and capacity, and avoids mixing male/female participants across the base and Tokiwa facility groups. It returns unassigned participants instead of forcing an over-capacity assignment. Browser/API execution tests are still pending.
 
 Other advanced legacy GAS operations still use the old GAS endpoint and are not considered migrated. The live site must not be switched to a full Supabase-only mode until these remaining operations are implemented and tested.

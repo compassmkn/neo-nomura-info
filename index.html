@@ -40,6 +40,7 @@
   #tableTransport td:empty { display: none; }
   #tableTransport td::before { content: attr(data-label) '：'; color: #888; font-size: 12px; font-weight: bold; }
   #tableTransport td:nth-child(2) { font-size: 17px; }
+  #tableTransport table td { white-space: normal !important; min-width: 0 !important; overflow-wrap: anywhere; }
 }
 @media (min-width: 701px) {
   #tableTransport table.cols { table-layout: fixed; width: 100%; min-width: 960px; font-size: 14px; }
@@ -1054,7 +1055,7 @@ function renderTables() {
     '<p class="note">※敬称略</p><h3>行き</h3>' + tableHtml(tHeaders, transportRows('行き')) +
     '<h3>帰り</h3>' + tableHtml(tHeadersReturn, transportRows('帰り'));
   // 行きと帰りで列の位置を揃える
-  var colWidths = [6, 16, 10, 18, 8, 11, 6, 10, 6, 4, 5];
+  var colWidths = [6, 14, 12, 18, 8, 11, 7, 10, 5, 4, 5];
   document.querySelectorAll('#tableTransport table').forEach(function (t) {
     t.classList.add('cols');
     t.insertAdjacentHTML('afterbegin', '<colgroup>' + colWidths.map(function (w) {
@@ -2522,7 +2523,7 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
       'table{width:100%!important;min-width:0!important;table-layout:auto}' +
       'th,td{white-space:normal!important;min-width:0!important;overflow-wrap:break-word}' +
       'td.short{white-space:nowrap!important}' +
-      'table.cols{table-layout:fixed}@media print{body{margin:0}}h3{font-size:14px;margin:14px 0 6px;break-after:avoid}p{font-size:10px}' +
+      'table.cols{table-layout:fixed}table.cols th,table.cols td,table.cols td.short{white-space:normal!important;padding:4px 3px}@media print{body{margin:0}}h3{font-size:14px;margin:14px 0 6px;break-after:avoid}p{font-size:10px}' +
       '</style></head><body><h1>' + title.replace(/[<>&"]/g, '') + '</h1>' +
       clone.innerHTML + '<script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
     w.document.close();

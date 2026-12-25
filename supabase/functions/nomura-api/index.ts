@@ -82,22 +82,44 @@ function buildTimetable(person: Row, helps: Row[], baths: Row[], locals: Row[]) 
       const activity = (person.activity_dates as string[]) || [];
       const lodging = (person.lodging_dates as string[]) || [];
       const timeline: Array<{ date: string; time: string; content: string }> = [];
-      const add = (date: string, time: string, content: string) => { if (date) timeline.push({ date, time, content }); };
+      const add = (date: string, time: string, content: string) => { if (date) timeline.push({ date, time: time.replace(/^(\d):/, "0$1:"), content }); };
       const shift = (date: string, days: number) => { const d = new Date(date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
       let routes: Record<string, Record<string, string>> = {};
       try { routes = typeof person.transport_note === "string" ? JSON.parse(person.transport_note) : (person.transport_note as Record<string, Record<string, string>>) || {}; } catch { routes = {}; }
       const order = ["大阪ー松山", "福山ー松山", "松山ー卯之町", "卯之町ー野村"];
+      // Dates follow the order of travel: a leg that cannot connect on the same day moves to the previous day (outbound) or the next day (return).
+      const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+      const sortedDates = activity.slice().sort();
       for (const direction of ["行き", "帰り"]) {
-        const base = direction === "行き" ? activity[0] : activity[activity.length - 1];
-        const segments = direction === "行き" ? order : order.slice().reverse();
-        for (const segment of segments) {
+        const out = direction === "行き";
+        const base = out ? sortedDates[0] : sortedDates[sortedDates.length - 1];
+        const legs = (out ? order : order.slice().reverse()).flatMap((segment) => {
           const label = routes[segment]?.[direction];
-          if (!label || label === "利用しない") continue;
-          const match = label.match(/(\d{1,2}:\d{2})発/);
-          let date = base || "";
-          if (direction === "行き" && /翌\d{1,2}:\d{2}着/.test(label)) date = shift(date, -1);
-          add(date, match ? match[1] : "", direction + "（" + segment + "）： " + label);
+          if (!label || label === "利用しない") return [];
+          const dep = label.match(/(\d{1,2}:\d{2})発/)?.[1] || "";
+          const arrivals = [...label.matchAll(/(翌)?(\d{1,2}:\d{2})着/g)];
+          const last = arrivals[arrivals.length - 1];
+          const arr = last?.[2] || "";
+          const overnight = last && (last[1] || (dep && mins(arr) < mins(dep))) ? 1 : 0;
+          return [{ segment, label, dep, arr, overnight, date: base || "" }];
+        });
+        if (base) {
+          // Outbound is dated backwards from the first activity day; return is dated forwards from the last one.
+          const chain = out ? legs.slice().reverse() : legs;
+          let other: (typeof legs)[number] | null = null;
+          for (const leg of chain) {
+            if (!leg.dep || !leg.arr) continue;
+            if (out) {
+              const missed = other && mins(leg.arr) > mins(other.dep) ? 1 : 0;
+              leg.date = shift(other ? other.date : base, -leg.overnight - missed);
+            } else if (other) {
+              const missed = mins(leg.dep) < mins(other.arr) ? 1 : 0;
+              leg.date = shift(other.date, other.overnight + missed);
+            }
+            other = leg;
+          }
         }
+        for (const leg of legs) add(leg.date, leg.dep, direction + "（" + leg.segment + "）： " + leg.label);
       }
       for (const date of lodging) add(date, "夜", "宿泊" + (person.lodging_note ? "（" + person.lodging_note + "）" : ""));
       const year = activity[0] ? activity[0].slice(0, 4) : String(new Date().getFullYear());

@@ -89,14 +89,6 @@ button.submit:hover { background:var(--ui-green-dark) !important; }
     <input type="text" id="name" placeholder="例：山田 太郎">
   </div>
 
-  <div class="card">
-    <label class="title" for="email">メールアドレス</label>
-    <input type="email" id="email" placeholder="例：yamada@example.com">
-    <p class="note">登録・キャンセル・宿泊場所・交通・お手伝い・お風呂・個別スケジュールの変更をお知らせします。</p>
-  </div>
-
-  <div class="card">
-  </div>
 
   <div class="card">
     <label class="title" for="university">所属大学</label>
@@ -412,7 +404,6 @@ document.getElementById('submitBtn').onclick = function () {
   });
   var data = {
     name: document.getElementById('name').value,
-    email: document.getElementById('email').value,
     gender: document.getElementById('gender').value,
     university: uni,
     otherUniversity: document.getElementById('otherUniversity').value,

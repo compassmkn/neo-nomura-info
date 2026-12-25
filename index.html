@@ -819,6 +819,7 @@ function loadRegistrations() {
   if (typeof renderAvailForms === 'function') renderAvailForms();
   if (typeof updateAssignArea === 'function') updateAssignArea();
   if (typeof refreshBathSchedules === 'function') refreshBathSchedules();
+  if (typeof refreshHelpSchedules === 'function') refreshHelpSchedules();
   }).getRegistrations(EVENT_ID);
 }
 function currentReg() {
@@ -2496,11 +2497,6 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
     });
   }
   wire();
-  var oldLoad=window.loadRegistrations;
-  if(typeof oldLoad==='function'&&!oldLoad.__helpWrapped){
-    var wrapped=function(){var result=oldLoad.apply(this,arguments);setTimeout(refresh,0);return result};
-    wrapped.__helpWrapped=true;window.loadRegistrations=wrapped;
-  }
   setInterval(function(){try{wire()}catch(e){}},1000);
   window.refreshHelpSchedules=refresh;
 })();

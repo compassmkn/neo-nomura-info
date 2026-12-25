@@ -34,6 +34,8 @@
 #tableTransport td:nth-child(4) { font-weight: bold; color: #33691e; min-width: 280px; }
 @media (max-width: 700px) {
   #tableTransport table, #tableTransport tr, #tableTransport td { display: block; width: 100%; }
+  #tableTransport tbody { display: block; width: 100%; }
+  #tableTransport colgroup, #tableTransport thead, #tableTransport tr:has(th) { display: none; }
   #tableTransport th { display: none; }
   #tableTransport tr { border: 2px solid #dcedc8; border-radius: 12px; margin: 10px 0; padding: 6px 10px; background: #fff; }
   #tableTransport td { border-bottom: none; padding: 4px 2px; white-space: normal; }
@@ -2649,5 +2651,60 @@ google.script.run.withSuccessHandler(window.renderTopEvents).getEvents();
   wire();
   setInterval(function(){try{wire()}catch(e){}},1000);
   window.refreshHelpSchedules=refresh;
+})();
+</script>
+<style>
+/* 情報確認：責任者・表・スケジュールの閲覧だけにする（他の処理がdisplayを強制しても効くように隠す） */
+body.view-only .vo-hide,
+body.view-only .card[data-tab] [data-edit-only]:not(.card),
+body.view-only .card[data-tab] label:has(input[data-progress]),
+body.view-only .card[data-tab] textarea,
+body.view-only .card[data-tab] td button,
+body.view-only .card[data-tab] .msg {
+  visibility: hidden !important; position: absolute !important; left: -10000px !important;
+  height: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important;
+}
+.vo-title { display: none; }
+body.view-only .vo-title { display: block; }
+</style>
+<script>/*viewOnly20261226 情報確認は閲覧のみ。変更作業は「管理」から*/
+(function () {
+  var shown = '#tableParticipants,#tableLodging,#tableTransport,#tableBath,#tableHelp,#tableTimeline,#localTransportList,#regSelect,b[id^="manager-"]';
+  var titles = { tableParticipants: '参加者表', tableTransport: '交通表' };
+  function apply() {
+    if (!document.body.classList.contains('view-only')) return;
+    document.querySelectorAll('.card[data-tab], .card[data-tab] .card').forEach(function (card) {
+      var keep = !!card.querySelector(shown);
+      card.classList.toggle('vo-hide', !keep);
+      if (!keep) return;
+      if (card.querySelector('.card')) Array.prototype.forEach.call(card.children, function (child) {
+        if (!child.matches(shown) && !child.querySelector(shown)) child.classList.add('vo-hide');
+      });
+      card.querySelectorAll('input,select,button,:scope > p.note,#localTransportApp > p.note').forEach(function (el) {
+        if (el.id === 'regSelect' || /PDF|CSV/.test(el.textContent)) return;
+        el.classList.add('vo-hide');
+      });
+      Object.keys(titles).forEach(function (id) {
+        if (!card.querySelector('#' + id) || card.querySelector('h2')) return;
+        var h = document.createElement('h2');
+        h.className = 'vo-title';
+        h.textContent = titles[id];
+        card.insertBefore(h, card.firstChild);
+      });
+    });
+  }
+  function setViewOnly(on) {
+    document.body.classList.toggle('view-only', on);
+    if (!on) document.querySelectorAll('.vo-hide').forEach(function (el) { el.classList.remove('vo-hide'); });
+    setTimeout(apply, 0);
+  }
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('button');
+    if (!button) return;
+    if (button.closest('#topEventList')) setViewOnly(button.textContent.trim() === '情報確認');
+    else if (/^(passSubmit|createEvent|modeBasic)$/.test(button.id)) setViewOnly(false);
+    else setTimeout(apply, 0);
+  }, true);
+  setInterval(apply, 300);
 })();
 </script>

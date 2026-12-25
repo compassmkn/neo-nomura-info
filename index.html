@@ -215,6 +215,7 @@ hr { border-color: #e4ebe4 !important; }
   <div id="cancelArea" class="card" style="display:none;">
     <h2>参加のキャンセル</h2>
     <label>名前</label><select id="cancelSelect"></select>
+    <label>登録時のメールアドレス（本人確認）</label><input id="cancelConfirmEmail" type="email" autocomplete="email">
     <button class="save" id="cancelSubmit" style="background:#c62828;">キャンセルする</button>
     <div class="msg" id="msgCancel"></div>
   </div>
@@ -1700,7 +1701,7 @@ document.getElementById('cancelSubmit').onclick = function () {
     .withFailureHandler(function (e) {
       document.getElementById('msgCancel').textContent = 'エラー: ' + e.message;
     })
-    .cancelRegistration(sel.value);
+    .cancelRegistration(sel.value, document.getElementById('cancelConfirmEmail').value);
 };
 document.getElementById('createEvent').onclick = function () {
   var msg = document.getElementById('msgEvent');

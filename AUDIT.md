@@ -7,7 +7,7 @@
 - PR #1: Draft / open / unmerged
 - 本番サイトの切替は未実施
 - Supabase project: `mgjximezlrioufyfrkdi`
-- Edge Function `nomura-api`: ACTIVE / version 32 / `verify_jwt=false`（関数内でHMAC署名セッションを検証）
+- Edge Function `nomura-api`: ACTIVE / version 33 / `verify_jwt=false`（関数内でHMAC署名セッションを検証）
 
 ## データ・セキュリティ監査
 
@@ -41,11 +41,19 @@
 ## 実行テストの状態
 
 - DB読み取りによる整合性・権限監査は実施済み
-- Edge Functionの稼働状態とversion 32を再確認済み
+- Edge Functionの稼働状態とversion 33を再確認済み
 - 現地交通テーブルは一時テストデータでINSERT→UPDATE→DELETEをDB内で実行し、正常終了を確認（実データは残していない）
-- 風呂予定API（一覧・登録・削除）を追加し、Edge Function version 32としてデプロイ済み。ブラウザ/API実行テストは未実施
+- 風呂予定API（一覧・登録・削除）を追加し、Edge Function version 32としてデプロイ済み。DBの一時データCRUD確認済み、ブラウザ/API実行テストは未実施
+- お手伝い予定API（一覧・複数参加者登録・1件編集・1件削除）を追加し、Edge Function version 33としてデプロイ済み。DBの一時データCRUD確認済み、ブラウザ/API実行テストは未実施
 - ブラウザ/API実リクエストによるログイン・登録・更新・キャンセル・PDF生成・イベント削除のE2Eテストは未実施
 - 実データに対する削除・宿泊自動割当などの変更操作は実行していない
+
+## 2026-12-26 追加実装：お手伝い予定
+
+- `help_schedules` を使い、参加者の自由記述欄ではなくイベント単位の専用テーブルへ保存する構成に変更。
+- 一覧・複数参加者への登録・個別予定の編集／削除を実装。活動日と同一イベントの有効参加者をサーバー側で検証。
+- UIは参加者ごとの予定行を表示し、管理者／統括のみ編集・削除可能。
+- API version 33としてデプロイ済み。DB内の一時データCRUDは成功、実ブラウザ操作は未検証。
 
 ## 2026-12-26 追加実装：風呂予定
 

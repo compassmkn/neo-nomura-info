@@ -293,6 +293,51 @@ Deno.serve(async (req: Request) => {
       await db("change_requests?id=eq." + requestId, "PATCH", { acknowledgements: ack });
       return json({ ok: true, result: true });
     }
+    if (fn === "setLodging") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const participantId = String(args[0] || "");
+      const facilityName = String(args[1] || "").trim();
+      const people = await db("participants?select=id,event_id,lodging_dates&id=eq." + participantId + "&limit=1") as Array<{ id: string; event_id: string; lodging_dates: string[] }>;
+      if (!people.length) return json({ ok: false, error: "登録者が見つかりません。" }, 404);
+      const person = people[0];
+      await db("lodging_assignments?participant_id=eq." + participantId + "&event_id=eq." + person.event_id, "DELETE");
+      if (facilityName) {
+        const options = await db("lodging_options?select=id&name=eq." + encodeURIComponent(facilityName) + "&active=eq.true&limit=1") as Array<{ id: string }>;
+        if (!options.length) return json({ ok: false, error: "宿泊先が見つかりません。" }, 404);
+        const dates = person.lodging_dates || [];
+        if (dates.length) await db("lodging_assignments", "POST", dates.map(stay_date => ({
+          event_id: person.event_id, participant_id: participantId, lodging_option_id: options[0].id, stay_date
+        })), "return=minimal");
+      }
+      return json({ ok: true, result: true });
+    }
+    if (fn === "addHelpSchedule" || fn === "replaceHelpSchedule") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const replace = fn === "replaceHelpSchedule";
+      const oldLine = replace ? String(args[0] || "").trim() : "";
+      const offset = replace ? 1 : 0;
+      const date = String(args[offset] || "");
+      const start = String(args[offset + 1] || "");
+      const end = String(args[offset + 2] || "");
+      const content = String(args[offset + 3] || "").trim();
+      const ids = Array.isArray(args[offset + 4]) ? (args[offset + 4] as unknown[]).map(String) : [];
+      const dateMatch = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!dateMatch || !content || !ids.length) return json({ ok: false, error: "日付・内容・対象者を確認してください。" }, 400);
+      const md = Number(dateMatch[2]) + "/" + Number(dateMatch[3]);
+      const time = start ? start + (end ? "-" + end : "") + " " : "";
+      const newLine = md + (time ? " " + time.trim() : "") + " " + content;
+      let count = 0;
+      for (const id of ids) {
+        const rows = await db("participants?select=id,event_id,schedule_additions&id=eq." + id + "&limit=1") as Array<{ id: string; event_id: string; schedule_additions: string | null }>;
+        if (!rows.length) continue;
+        const lines = String(rows[0].schedule_additions || "").split("\n").map(x => x.trim()).filter(Boolean);
+        const kept = replace ? lines.filter(x => x !== oldLine) : lines;
+        kept.push(newLine);
+        await db("participants?id=eq." + id + "&event_id=eq." + rows[0].event_id, "PATCH", { schedule_additions: kept.join("\n") });
+        count++;
+      }
+      return json({ ok: true, result: { count, line: newLine } });
+    }
     if (fn === "getManagers") {
       const eventId = await resolveEventId(args[0]);
       const rows = await db("event_responsibles?select=role_key,person_name&event_id=eq." + eventId) as Array<{ role_key: string; person_name: string | null }>;

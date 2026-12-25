@@ -1,45 +1,59 @@
-# 調査・移行メモ（2026-12-26）
+# 調査・移行メモ（2026-12-26 更新）
 
 ## リポジトリとデプロイ
 
 - GitHub repository: `compassmkn/neo-nomura-info`
 - Working branch: `fix/event-isolation-and-delete`
-- PR #1 remains draft and unmerged.
-- GitHub Pages本番サイトはまだ切り替えていない。
+- PR #1: Draft / open / unmerged
+- 本番サイトの切替は未実施
 - Supabase project: `mgjximezlrioufyfrkdi`
-- Edge Function `nomura-api`: ACTIVE, version 16, custom HMAC session authentication.
+- Edge Function `nomura-api`: ACTIVE / version 30 / `verify_jwt=false`（関数内でHMAC署名セッションを検証）
 
-## データ確認
+## データ・セキュリティ監査
 
-Connected Supabase database currently contains:
+- events: 5、event_days: 19、participants: 6、route_options: 315、lodging_options: 4、event_responsibles: 4、event_progress: 14、legacy_import_conflicts: 5
+- transport / lodging / bath / help の参加者イベント不一致は各0件
+- 全16テーブルでRLS有効。anon/authenticatedへの直接テーブル権限付与なし
+- 参加者を参照する子テーブルは (participant_id, event_id) の複合外部キーでイベント一致を強制
+- 削除バックアップ関数は SECURITY DEFINER。EXECUTE権限は service_role のみ
+- 判断保留の旧データ5件は未解決のまま保持
 
-- events: 5
-- event_days: 19
-- participants: 6
-- route_options: 315
-- lodging_options: 4
-- event_responsibles: 4
-- event_progress: 14
-- legacy_import_conflicts: 5
+## フロント/API接続の静的監査
 
-Cross-event participant references were checked for transport, lodging, bath, and help assignments; all four mismatch counts were zero.
+`index.html` の Supabase ルーティング一覧と Edge Function のハンドラを照合した。以下はコード上の接続確認であり、ブラウザからの実行成功を意味しない。
 
-Unresolved rows are retained in `legacy_import_conflicts`. Duplicate progress keys are not silently merged, and a responsibility row with a blank event ID is not assigned to an event.
+- SupabaseルーティングとAPIハンドラの両方を確認：ログイン、イベント一覧/作成/削除、進捗、登録一覧/更新/削除/キャンセル、責任者、宿泊施設・割当、交通候補・提案/適用/検査、日程、ヘルプ予定、変更申請の管理/承認/確認など
+- 登録画面はメール入力なしでSupabaseへ登録する構成
+- キャンセルはログインセッションを使い、参加者IDとイベントIDを照合する構成
+- 変更申請のセルフサービス送信はAPIのルート自体はあるが、現状501で停止中。ログイン方式への移行が必要
 
-## Frontend/API migration completed in this branch
+## 残存GASフォールバック（静的に確認）
 
-- `index.html`: login, event list, progress reads/writes, event create/delete, event dates, admin config, registrations, managers, lodging facilities, and route candidate operations route to Supabase.
-- `register.html`: form configuration and registration submission route to Supabase.
-- `schedule.html`: individual schedule reads route to Supabase.
-- Cancellation (with registration-email verification), registration updates/deletion, schedule additions, manual lodging assignments, change requests, approval, and per-team acknowledgement are now implemented in the Edge Function and routed from `index.html`.
-- Event deletion is admin/toukatsu-only and calls the atomic backup-before-delete database function.
-- Legacy GAS remains as a fallback for advanced operations not yet migrated.
+次の4機能は `index.html` からGASへ直接呼び出しており、Supabase移行が未完了。
 
-## Remaining work
+1. `exportTables` — 表データ出力
+2. `getParticipantsPdf` — 参加者PDF
+3. `getTransportPdf` — 交通PDF
+4. `changePasscode` — パスワード変更
 
-- Migrate transport assignment and automated proposal/apply/check workflows.
-- Migrate lodging assignment and automatic allocation.
-- Migrate bath/help/local transport schedules and PDF/export operations.
-- Review privacy and login abuse controls, add rate limiting, and complete browser-level tests.
-- Test event deletion and restore from backup in a dedicated test event.
-- Do not merge PR #1 or switch the live site until all critical workflows pass.
+これらのうちPDFは、現行GASの生成内容・書式・保存先仕様を確認してから移植する。表出力も共有権限や保存先の仕様を確認する。元のApps Scriptサーバー側ソースがこのリポジトリに含まれていないため、現時点では仕様を推測して置き換えない。
+
+なお、`submitChangeRequest` はGASフォールバックではなく、Supabase API側で明示的に501を返す停止中機能。
+
+## 実行テストの状態
+
+- DB読み取りによる整合性・権限監査は実施済み
+- Edge Functionの稼働状態とversion 30を再確認済み
+- ブラウザ/API実リクエストによるログイン・登録・更新・キャンセル・PDF生成・イベント削除のE2Eテストは未実施
+- 実データに対する削除・宿泊自動割当などの変更操作は実行していない
+
+## 本番切替前の必須作業
+
+- 残存4機能の仕様確認と移植
+- 変更申請セルフサービスをログインセッション方式に移行
+- 風呂・お手伝い・現地交通の各画面/データの読み書き接続を個別に点検
+- テスト専用イベントで削除バックアップと復元手順を検証
+- ブラウザから主要フローをE2Eテスト
+- ログイン試行制限などの追加ハードニング
+
+全機能の移植とテストが完了するまで、PR #1はマージせず、本番切替もしない。

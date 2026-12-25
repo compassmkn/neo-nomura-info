@@ -354,6 +354,36 @@ Deno.serve(async (req: Request) => {
       }
       return json({ ok: true, result: { count, line: newLine } });
     }
+    if (fn === "getBathSchedules") {
+      const eventId = await resolveEventId(args[0]);
+      const rows = await db("bath_schedules?select=id,event_id,day,starts_at,ends_at,participant_id,participant_name,location&event_id=eq." + eventId + "&order=day.asc,starts_at.asc.nullsfirst,participant_name.asc") as Array<Record<string, unknown>>;
+      return json({ ok: true, result: rows });
+    }
+    if (fn === "addBathSchedule") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const eventId = await resolveEventId(args[0]);
+      const item = (args[1] && typeof args[1] === "object" ? args[1] : {}) as Record<string, unknown>;
+      const day = String(item.day || ""), start = String(item.startsAt || ""), end = String(item.endsAt || "");
+      const location = String(item.location || "").trim();
+      const ids = Array.isArray(item.participantIds) ? [...new Set(item.participantIds.map(String))] : [];
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day) || !/^\\d{2}:\\d{2}$/.test(start) || !/^\\d{2}:\\d{2}$/.test(end) || end < start || !location || !ids.length) {
+        return json({ ok: false, error: "日付・開始／終了時間・内容・参加者を確認してください。" }, 400);
+      }
+      const dayRows = await db("event_days?select=day&event_id=eq." + eventId + "&day=eq." + day + "&day_type=eq.activity&limit=1") as Array<{day:string}>;
+      if (!dayRows.length) return json({ ok: false, error: "このイベントの活動日に設定されていません。" }, 400);
+      const people = await db("participants?select=id,name&event_id=eq." + eventId + "&status=eq.active&id=in.(" + ids.map(encodeURIComponent).join(",") + ")") as Array<{id:string;name:string}>;
+      if (people.length !== ids.length) return json({ ok: false, error: "参加者に別イベントの人、または無効な登録が含まれています。" }, 400);
+      const payload = people.map(person => ({ event_id: eventId, day, starts_at: start, ends_at: end, participant_id: person.id, participant_name: person.name, location }));
+      await db("bath_schedules", "POST", payload, "return=minimal");
+      return json({ ok: true, result: { count: payload.length } });
+    }
+    if (fn === "deleteBathSchedule") {
+      if (!["admin", "toukatsu"].includes(session.role)) return json({ ok: false, error: "権限がありません。" }, 403);
+      const eventId = await resolveEventId(args[0]), id = String(args[1] || "");
+      if (!id) return json({ ok: false, error: "予定IDがありません。" }, 400);
+      await db("bath_schedules?id=eq." + encodeURIComponent(id) + "&event_id=eq." + eventId, "DELETE");
+      return json({ ok: true, result: true });
+    }
     if (fn === "getLocalTransportSchedules") {
       const eventId = await resolveEventId(args[0]);
       const rows = await db("local_transport_schedules?select=id,event_id,day,transport_mode,starts_at,ends_at,from_location,to_location&event_id=eq." + eventId + "&order=day.asc,starts_at.asc.nullsfirst") as Array<Record<string, unknown>>;

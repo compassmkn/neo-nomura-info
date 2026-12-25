@@ -119,7 +119,7 @@ Deno.serve(async (req: Request) => {
       const dayType = kind === "活動" ? "activity" : kind === "宿泊" ? "lodging" : "";
       if (!dayType) return json({ ok: false, error: "日付区分が不正です。" }, 400);
       const eventId = await resolveEventId(args[3]);
-      const dates = Array.isArray(args[1]) ? args[1].map((v: unknown) => String(v)).filter((v: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(v)) : [];
+      const dates = Array.isArray(args[1]) ? args[1].map((v: unknown) => String(v)).filter((v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)) : [];
       await db("event_days?event_id=eq." + eventId + "&day_type=eq." + dayType, "DELETE");
       if (dates.length) await db("event_days", "POST", dates.map((day: string) => ({ event_id: eventId, day, day_type: dayType })), "return=minimal");
       return json({ ok: true, result: { count: dates.length } });

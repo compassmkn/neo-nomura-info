@@ -20,7 +20,8 @@ Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never copy the
 - `getFormConfig`, `getAdminConfig`
 - `getRegistrations`, `submitRegistration`, `getSchedule`
 - `getManagers`, `saveManager`
-- `getLodgingFacilities`, `saveLodgingFacilities`
+- `getLodgingFacilities`, `saveLodgingFacilities`, `setLodging`
+- `addHelpSchedule`, `replaceHelpSchedule`
 - `saveRouteCandidates`, `saveDates`
 - `saveProgressValue`, `saveProgress`
 - `cancelRegistration`, `deleteRegistration`, `updateRegistration`, `saveScheduleAdditions`

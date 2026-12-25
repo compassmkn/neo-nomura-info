@@ -78,7 +78,7 @@ function isPastDeadline(value: unknown, now = Date.now()) {
 }
 
 type Row = Record<string, unknown>;
-function buildTimetable(person: Row, helps: Row[], baths: Row[], locals: Row[]) {
+function buildTimetable(person: Row, helps: Row[], baths: Row[], locals: Row[], teachers: unknown = "") {
       const activity = (person.activity_dates as string[]) || [];
       const lodging = (person.lodging_dates as string[]) || [];
       const timeline: Array<{ date: string; time: string; content: string }> = [];
@@ -101,7 +101,11 @@ function buildTimetable(person: Row, helps: Row[], baths: Row[], locals: Row[]) 
           const last = arrivals[arrivals.length - 1];
           const arr = last?.[2] || "";
           const overnight = last && (last[1] || (dep && mins(arr) < mins(dep))) ? 1 : 0;
-          return [{ segment, label, dep, arr, overnight, date: base || "" }];
+          // A teacher's car runs on the date entered for that car.
+          const car = tteachers(teachers).find((t) => t.join && label.includes(t.means));
+          const runs = (car?.segments || []).filter((g: Row) => g.date && String(g.dep).padStart(5, "0") === dep.padStart(5, "0"));
+          const fixed = runs.length === 1 ? String(runs[0].date) : "";
+          return [{ segment, label, dep, arr, overnight, fixed, date: fixed || base || "" }];
         });
         if (base) {
           // Outbound is dated backwards from the first activity day; return is dated forwards from the last one.
@@ -109,6 +113,7 @@ function buildTimetable(person: Row, helps: Row[], baths: Row[], locals: Row[]) 
           let other: (typeof legs)[number] | null = null;
           for (const leg of chain) {
             if (!leg.dep || !leg.arr) continue;
+            if (leg.fixed) { other = leg; continue; }
             if (out) {
               const missed = other && mins(leg.arr) > mins(other.dep) ? 1 : 0;
               leg.date = shift(other ? other.date : base, -leg.overnight - missed);
@@ -141,7 +146,8 @@ async function loadPlans(own: string, eventFilter: string) {
     db("help_schedules?select=participant_id,day,starts_at,ends_at,task,belongings&" + own),
     db("bath_schedules?select=participant_id,day,starts_at,ends_at,location&" + own),
     db("local_transport_schedules?select=day,transport_mode,starts_at,ends_at,from_location,to_location&" + eventFilter),
-  ]) as [Row[], Row[], Row[]];
+    db("event_progress?select=value&progress_key=eq.teacherTransport&" + eventFilter),
+  ]) as [Row[], Row[], Row[], Row[]];
 }
 
 type TLeg={means:string;from:string;dep:string;to:string;arr:string;arrNext:boolean;cost?:string};
@@ -239,7 +245,7 @@ Deno.serve(async (req: Request) => {
       const eventId = await resolveEventId(args[0]);
       const rows = await db("participants?select=id,name,gender,university,university_other,school_year,activity_dates,lodging_dates,transport_note,free_route,wish_go_time,wish_back_time,schedule_additions,lodging_note,status&event_id=eq." + eventId + "&order=created_at.asc") as Array<Record<string, unknown>>;
       const lodgingRows = await db("lodging_assignments?select=participant_id,stay_date,lodging_option_id,lodging_options(name)&event_id=eq." + eventId) as Array<{ participant_id: string; stay_date: string; lodging_options?: { name?: string } | null }>;
-      const [helps, baths, locals] = await loadPlans("event_id=eq." + eventId, "event_id=eq." + eventId);
+      const [helps, baths, locals, cars] = await loadPlans("event_id=eq." + eventId, "event_id=eq." + eventId);
       return json({ ok: true, result: rows.map(row => {
         const dates = (row.lodging_dates as string[]) || [];
         const assigned = lodgingRows.filter(x => x.participant_id === row.id);
@@ -248,7 +254,7 @@ Deno.serve(async (req: Request) => {
         return { id: row.id, name: row.name, gender: row.gender, university: row.university === "そのほか" ? row.university_other || "そのほか" : row.university, grade: row.school_year,
           activityDates: (row.activity_dates as string[] || []).join(", "), lodgingNights: dates.join(", "), routes, freeRoute: row.free_route || "", wishGoTime: row.wish_go_time || "", wishBackTime: row.wish_back_time || "",
           additions: row.schedule_additions || "", lodging: assigned.length ? [...new Set(assigned.map(x => x.lodging_options?.name || "").filter(Boolean))].join("、") : row.lodging_note || "",
-          timetable: row.status === "cancelled" ? [] : buildTimetable(row, helps.filter(x => x.participant_id === row.id), baths.filter(x => x.participant_id === row.id), locals), cancelled: row.status === "cancelled" };
+          timetable: row.status === "cancelled" ? [] : buildTimetable(row, helps.filter(x => x.participant_id === row.id), baths.filter(x => x.participant_id === row.id), locals, cars[0]?.value), cancelled: row.status === "cancelled" };
       }) });
     }
     if (fn === "getSchedule") {
@@ -258,8 +264,8 @@ Deno.serve(async (req: Request) => {
       if (!rows.length) return json({ ok: false, error: "登録情報が見つかりません。" }, 404);
       const person = rows[0];
       const own = "event_id=eq." + person.event_id + "&participant_id=eq." + participantId;
-      const [helps, baths, locals] = await loadPlans(own, "event_id=eq." + person.event_id);
-      const timeline = buildTimetable(person, helps, baths, locals);
+      const [helps, baths, locals, cars] = await loadPlans(own, "event_id=eq." + person.event_id);
+      const timeline = buildTimetable(person, helps, baths, locals, cars[0]?.value);
       return json({ ok: true, result: { name: person.name, university: person.university === "そのほか" ? person.university_other || "そのほか" : person.university, grade: person.school_year, timetable: timeline } });
     }
     if (fn === "cancelRegistration") {

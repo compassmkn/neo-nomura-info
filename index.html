@@ -568,6 +568,11 @@ google.script = {
                 return data.result;
               }); })
               .then(function (result) {
+                if (prop === 'getRegistrations') (result || []).forEach(function (r) {
+                  ['activityDates', 'lodgingNights'].forEach(function (k) {
+                    if (r[k]) r[k] = String(r[k]).split(', ').sort().join(', ');
+                  });
+                });
                 // 読み込み中に別のイベントへ移った場合、前のイベントの結果は使わない
                 if (eventRead && askedFor && askedFor === startedOn && String(window.EVENT_ID || '') !== askedFor) return;
                 if (onSuccess) onSuccess(result);
@@ -589,6 +594,20 @@ google.script = {
     return makeRunner(null, null);
   })()
 };
+// 先生の車・愛大バスは、移動予定に登録された日付を使う
+function teacherDateFor(text, dep) {
+  var names = { kawabata: '川端先生号', tamashiro: '玉城先生号', miyamae: '宮前先生号', matsumura: '愛大バス' };
+  var data = {};
+  try { data = JSON.parse((PROGRESS && PROGRESS.teacherTransport) || '{}'); } catch (e) {}
+  var hm = function (t) { return ('0' + String(t || '')).slice(-5); };
+  for (var key in names) {
+    if (String(text).indexOf(names[key]) < 0 || !data[key] || !data[key].join) continue;
+    var hit = (data[key].segments || []).filter(function (g) { return g.date && hm(g.dep) === hm(dep); });
+    if (hit.length === 1) return hit[0].date;
+  }
+  return '';
+}
+
 // 全体スケジュール（全員分タイムライン）
 function renderTimeline() {
   var el = document.getElementById('tableTimeline');
@@ -642,6 +661,8 @@ function renderTimeline() {
         var base = dir === '行き'
           ? dayBase(first) - (offset - offsets[j]) * 1440
           : dayBase(last) + offsets[j] * 1440;
+        var fixed = teacherDateFor(l.means, l.dep);
+        if (fixed) base = dayBase(fixed);
         var start = base + toMin(l.dep);
         var end = base + (l.arrNext ? 1440 : 0) + toMin(l.arr);
         add(i, start, end, l.means, '#bbdefb');
@@ -952,12 +973,29 @@ function renderTables() {
                 depDate = (prev.getMonth() + 1) + '/' + prev.getDate() + ' ';
               }
               legs.push({ means: meansOf(label, leg), dep: leg.dep, from: leg.from,
-                arr: (leg.arrNext ? '翌' : '') + leg.arr, to: leg.to, depDate: depDate, arrNext: leg.arrNext });
+                arr: (leg.arrNext ? '翌' : '') + leg.arr, to: leg.to, depDate: depDate, arrNext: leg.arrNext,
+                fixed: teacherDateFor(label, leg.dep) });
             });
           }
         });
       }
       if (!legs.length) return;
+      var shiftDay = function (d, n) {
+        var p = d.split('-'), x = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+        return x.toISOString().slice(0, 10);
+      };
+      var pinned = legs.findIndex(function (l) { return l.fixed; });
+      if (pinned >= 0) {
+        // 先生の車の日付に合わせて、到着日（帰りは出発日）を決め直す
+        var nights = 0, at = [], last = null;
+        legs.forEach(function (l) {
+          if (last !== null && ('0' + l.dep).slice(-5) < ('0' + String(last).replace('翌', '')).slice(-5)) nights++;
+          at.push(nights);
+          nights += l.arrNext ? 1 : 0;
+          last = l.arr;
+        });
+        baseDate = shiftDay(legs[pinned].fixed, dir === '行き' ? nights - at[pinned] : -at[pinned]);
+      }
       if (dir === '行き' && baseDate) {
         // 経路の途中で日を跨ぐ場合、それより前の便は前日発として扱う
         var offsets = [], offset = 0, prevArr = null;

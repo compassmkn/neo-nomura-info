@@ -89,10 +89,12 @@ function buildTimetable(person: Row, helps: Row[], baths: Row[], locals: Row[], 
       const order = ["大阪ー松山", "福山ー松山", "松山ー卯之町", "卯之町ー野村"];
       // Dates follow the order of travel: a leg that cannot connect on the same day moves to the previous day (outbound) or the next day (return).
       const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-      const sortedDates = activity.slice().sort();
+      // Arrival and departure days come from activity days and nights: leaving the morning after a night need not be an activity day.
+      const goDays = [...activity, ...lodging].sort();
+      const backDays = [...activity, ...lodging.map((d) => shift(d, 1))].sort();
       for (const direction of ["行き", "帰り"]) {
         const out = direction === "行き";
-        const base = out ? sortedDates[0] : sortedDates[sortedDates.length - 1];
+        const base = out ? goDays[0] : backDays[backDays.length - 1];
         const legs = (out ? order : order.slice().reverse()).flatMap((segment) => {
           const label = routes[segment]?.[direction];
           if (!label || label === "利用しない") return [];
@@ -127,7 +129,7 @@ function buildTimetable(person: Row, helps: Row[], baths: Row[], locals: Row[], 
         for (const leg of legs) add(leg.date, leg.dep, direction + "（" + leg.segment + "）： " + leg.label);
       }
       for (const date of lodging) add(date, "夜", "宿泊" + (person.lodging_note ? "（" + person.lodging_note + "）" : ""));
-      const year = activity[0] ? activity[0].slice(0, 4) : String(new Date().getFullYear());
+      const year = goDays[0] ? goDays[0].slice(0, 4) : String(new Date().getFullYear());
       for (const line of String(person.schedule_additions || "").split("\n")) {
         const m = line.trim().match(/^(\d{1,2})\/(\d{1,2})\s+(?:(\d{1,2}:\d{2})(?:\s*[-〜~–]\s*(\d{1,2}:\d{2}))?\s+)?(.+)$/);
         if (m) add(year + "-" + m[1].padStart(2, "0") + "-" + m[2].padStart(2, "0"), m[3] || "", m[5] || m[4] || line.trim());
@@ -136,7 +138,7 @@ function buildTimetable(person: Row, helps: Row[], baths: Row[], locals: Row[], 
       const span = (a: unknown, b: unknown) => hm(a) + (b ? "-" + hm(b) : "");
       for (const h of helps) add(String(h.day), span(h.starts_at, h.ends_at), "お手伝い： " + h.task + (h.belongings ? "（持ち物：" + h.belongings + "）" : ""));
       for (const b of baths) add(String(b.day), span(b.starts_at, b.ends_at), "お風呂： " + (b.location || ""));
-      for (const t of locals) if (activity.includes(String(t.day))) add(String(t.day), span(t.starts_at, t.ends_at), "現地交通（" + (t.transport_mode || "") + "）： " + t.from_location + " → " + t.to_location);
+      for (const t of locals) if (activity.includes(String(t.day)) || t.day === goDays[0] || t.day === backDays[backDays.length - 1]) add(String(t.day), span(t.starts_at, t.ends_at), "現地交通（" + (t.transport_mode || "") + "）： " + t.from_location + " → " + t.to_location);
       timeline.sort((x, y) => x.date.localeCompare(y.date) || x.time.localeCompare(y.time));
       return timeline;
 }

@@ -608,6 +608,15 @@ function teacherDateFor(text, dep) {
   return '';
 }
 
+// 野村に着く日と帰る日。活動日だけでなく宿泊する夜も見る（泊まった翌朝に帰る日は活動日でなくてもよい）
+function travelDays(r) {
+  var list = function (v) { return String(v || '').split(', ').filter(function (d) { return d; }); };
+  var nextDay = function (d) { var p = d.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + 1)).toISOString().slice(0, 10); };
+  var activity = list(r.activityDates), nights = list(r.lodgingNights);
+  var go = activity.concat(nights).sort(), back = activity.concat(nights.map(nextDay)).sort();
+  return go.length ? [go[0], back[back.length - 1]] : [];
+}
+
 // 全体スケジュール（全員分タイムライン）
 function renderTimeline() {
   var el = document.getElementById('tableTimeline');
@@ -632,7 +641,7 @@ function renderTimeline() {
     if (end > maxT) maxT = end;
   };
   REGISTRATIONS.forEach(function (r, i) {
-    var dates = (r.activityDates || '').split(', ').filter(function (d) { return d; });
+    var dates = travelDays(r);
     if (!dates.length) return;
     var dayBase = function (d) { var p = d.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getTime() / 60000; };
     var first = dates[0], last = dates[dates.length - 1];
@@ -945,7 +954,7 @@ function renderTables() {
   var transportRows = function (dir) {
     var groups = {}, orderKeys = [];
     REGISTRATIONS.forEach(function (r) {
-      var dates = (r.activityDates || '').split(', ').filter(function (d) { return d; });
+      var dates = travelDays(r);
       var baseDate = dir === '行き' ? dates[0] : dates[dates.length - 1];
       var legs = [];
       if (r.freeRoute && r.freeRoute.trim()) {
@@ -1166,7 +1175,7 @@ function renderEditForm(r) {
   document.getElementById('editUniversityOther').value = r.universityOther || '';
   document.getElementById('editGrade').value = r.grade;
   dateChecks('editActivity', CONFIG.activityDates, (r.activityDates || '').split(', '));
-  dateChecks('editLodging', CONFIG.lodgingDates, (r.lodgingDates || '').split(', '));
+  dateChecks('editLodging', CONFIG.lodgingDates, (r.lodgingNights || '').split(', '));
   document.getElementById('editFreeRoute').value = r.freeRoute || '';
   renderEditRoutes(r);
 }
